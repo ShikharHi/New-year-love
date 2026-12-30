@@ -27,131 +27,324 @@ const transition = { initial: { opacity: 0, y: 18, scale: 0.985 }, animate: { op
 
 function AsciiPortrait() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d", { alpha: true });
+    const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    let raf = 0, disposed = false, startedAt = 0;
-    let width = 0, height = 0, dpr = 1, ready = false;
-    type Particle = { sx:number; sy:number; tx:number; ty:number; glyph:string; color:string; delay:number; seed:number; size:number };
-    let particles: Particle[] = [];
+
+    let raf = 0;
+    let disposed = false;
+    let startedAt = 0;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let ready = false;
+    let finished = false;
+    let particles: Array<{
+      sx: number; sy: number; tx: number; ty: number;
+      glyph: string; color: string; delay: number; duration: number; seed: number;
+    }> = [];
+
     const ramp = ".,:;irsXA253hMHGS#9B&@";
-    const starGlyphs = ["✦","✧","⋆","✶","·","*"];
+    const starGlyphs = ["✦", "✧", "⋆", "✶", "·", "*"];
     const source = new Image();
     source.crossOrigin = "anonymous";
     source.decoding = "async";
-    source.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=1000&h=1250&q=95";
+    source.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=1100&h=1400&q=95";
+
+    const portraitLayer = document.createElement("canvas");
+    const portraitCtx = portraitLayer.getContext("2d");
+
+    const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(280, Math.min(660, rect.width || 420));
       height = width * 1.28;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.round(width*dpr);
-      canvas.height = Math.round(height*dpr);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
       canvas.style.height = height + "px";
-      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      portraitLayer.width = canvas.width;
+      portraitLayer.height = canvas.height;
+      portraitCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      finished = false;
     };
 
     const makeParticles = () => {
-      const cols = width < 390 ? 76 : 104;
-      const rows = Math.round(cols * 1.28);
-      const off = document.createElement("canvas");
-      off.width = cols; off.height = rows;
-      const octx = off.getContext("2d", { willReadFrequently:true });
-      if (!octx || !source.naturalWidth) return;
-      const scale = Math.max(cols/source.width, rows/source.height);
-      const sw = cols/scale, sh = rows/scale;
-      octx.drawImage(source,(source.width-sw)/2,(source.height-sh)/2,sw,sh,0,0,cols,rows);
-      const data = octx.getImageData(0,0,cols,rows).data;
-      const cellW = width/cols, cellH = height/rows;
-      particles = [];
-      for (let y=0; y<rows; y++) for (let x=0; x<cols; x++) {
-        const i=(y*cols+x)*4;
-        const R=data[i], G=data[i+1], B=data[i+2];
-        const lum=(R*.299+G*.587+B*.114)/255;
-        const contrast=Math.max(0,Math.min(1,Math.pow(Math.max(0,Math.min(1,(lum-.055)*1.34)),.78)));
-        const glyph=ramp[Math.min(ramp.length-1,Math.floor(contrast*(ramp.length-1)))];
-        const angle=Math.random()*Math.PI*2;
-        const radius=Math.max(width,height)*(.62+Math.random()*.8);
-        const sx=width/2+Math.cos(angle)*radius;
-        const sy=height/2+Math.sin(angle)*radius;
-        const lift=.28 + contrast*.22;
-        const rr=Math.round(R+(255-R)*lift);
-        const gg=Math.round(G+(255-G)*lift);
-        const bb=Math.round(B+(255-B)*lift);
-        const seed=Math.random();
-        particles.push({
-          sx,sy,tx:(x+.5)*cellW,ty:(y+.5)*cellH,glyph,
-          color:"rgb("+rr+","+gg+","+bb+")",
-          delay:Math.random()*.9,seed,size:Math.max(5.1,cellW*1.12)
-        });
+      if (!portraitCtx || !source.naturalWidth) return;
+
+      // Match the real proportions of monospace glyph cells. A character is
+      // roughly 0.6em wide, so the sample grid intentionally has more columns
+      // than rows; this prevents the portrait from becoming sparse vertical bars.
+      const fontSize = width < 390 ? 6.1 : 7.2;
+      const font = fontSize + 'px "Courier New", monospace';
+      ctx.font = font;
+      const cellW = Math.max(3.2, ctx.measureText("M").width);
+      const cellH = fontSize * 1.15;
+      const cols = Math.ceil(width / cellW);
+      const rows = Math.ceil(height / cellH);
+      const offsetX = (width - cols * cellW) / 2;
+      const offsetY = (height - rows * cellH) / 2;
+
+      const sample = document.createElement("canvas");
+      sample.width = cols;
+      sample.height = rows;
+      const sampleCtx = sample.getContext("2d", { willReadFrequently: true });
+      if (!sampleCtx) return;
+
+      // Crop to the frame's portrait aspect ratio, then compensate for the
+      // narrow shape of characters when sampling the image into character cells.
+      const frameAspect = width / height;
+      const sourceAspect = source.naturalWidth / source.naturalHeight;
+      let sx = 0, sy = 0, sw = source.naturalWidth, sh = source.naturalHeight;
+      if (sourceAspect > frameAspect) {
+        sw = source.naturalHeight * frameAspect;
+        sx = (source.naturalWidth - sw) / 2;
+      } else {
+        sh = source.naturalWidth / frameAspect;
+        sy = (source.naturalHeight - sh) / 2;
       }
-      ready=true;
-      startedAt=performance.now();
+      sampleCtx.drawImage(source, sx, sy, sw, sh, 0, 0, cols, rows);
+
+      let pixels: ImageData;
+      try {
+        pixels = sampleCtx.getImageData(0, 0, cols, rows);
+      } catch {
+        ready = false;
+        return;
+      }
+
+      const total = cols * rows;
+      const gray = new Float32Array(total);
+      const histogram = new Uint32Array(256);
+      for (let i = 0; i < total; i++) {
+        const p = i * 4;
+        const value = Math.round(pixels.data[p] * 0.299 + pixels.data[p + 1] * 0.587 + pixels.data[p + 2] * 0.114);
+        gray[i] = value;
+        histogram[value]++;
+      }
+
+      const percentile = (fraction: number) => {
+        const target = Math.floor(total * fraction);
+        let sum = 0;
+        for (let i = 0; i < histogram.length; i++) {
+          sum += histogram[i];
+          if (sum > target) return i;
+        }
+        return 255;
+      };
+      const low = percentile(0.025);
+      const high = Math.max(low + 1, percentile(0.975));
+
+      // Stretch the tonal range, then apply a gentle local-contrast boost.
+      // Floyd–Steinberg dithering preserves eyes, hair and other fine features
+      // that would otherwise vanish when an image is reduced to text.
+      const work = new Float32Array(total);
+      for (let i = 0; i < total; i++) {
+        const normalized = clamp((gray[i] - low) / (high - low));
+        work[i] = 0.035 + 0.965 * Math.pow(normalized, 0.78);
+      }
+
+      const levels = ramp.length - 1;
+      const glyphIndexes = new Uint8Array(total);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const i = y * cols + x;
+          const value = clamp(work[i]);
+          const quantized = Math.round(value * levels) / levels;
+          const error = value - quantized;
+          glyphIndexes[i] = Math.round(quantized * levels);
+          if (x + 1 < cols) work[i + 1] += error * (7 / 16);
+          if (y + 1 < rows) {
+            if (x > 0) work[i + cols - 1] += error * (3 / 16);
+            work[i + cols] += error * (5 / 16);
+            if (x + 1 < cols) work[i + cols + 1] += error * (1 / 16);
+          }
+        }
+      }
+
+      particles = [];
+      const durationMax = 5.1;
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const i = y * cols + x;
+          const p = i * 4;
+          const R = pixels.data[p];
+          const G = pixels.data[p + 1];
+          const B = pixels.data[p + 2];
+          const tone = glyphIndexes[i] / levels;
+          const brightness = 0.40 + 0.60 * Math.pow(tone, 0.72);
+
+          // Give even deep shadows a visible violet ink tone; highlights move
+          // toward warm white while retaining the colours of the source photo.
+          const rr = Math.min(255, Math.round(66 + R * 0.44 * brightness + tone * 58));
+          const gg = Math.min(255, Math.round(59 + G * 0.43 * brightness + tone * 66));
+          const bb = Math.min(255, Math.round(91 + B * 0.46 * brightness + tone * 76));
+
+          const angle = Math.random() * Math.PI * 2;
+          const radius = Math.max(width, height) * (0.68 + Math.random() * 0.76);
+          const tx = offsetX + (x + 0.5) * cellW;
+          const ty = offsetY + (y + 0.5) * cellH;
+          const seed = Math.random();
+          particles.push({
+            sx: tx + Math.cos(angle) * radius,
+            sy: ty + Math.sin(angle) * radius,
+            tx,
+            ty,
+            glyph: ramp[glyphIndexes[i]],
+            color: "rgb(" + rr + "," + gg + "," + bb + ")",
+            delay: Math.random() * 0.82,
+            duration: durationMax - Math.random() * 0.48,
+            seed,
+          });
+        }
+      }
+
+      ctx.font = font;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      portraitCtx.font = font;
+      portraitCtx.textAlign = "center";
+      portraitCtx.textBaseline = "middle";
+      ready = true;
+      finished = false;
+      startedAt = performance.now();
+
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        startedAt -= 7000;
+      }
     };
 
-    const draw = (now:number) => {
-      if(disposed)return;
-      ctx.clearRect(0,0,width,height);
-      const elapsed=(now-startedAt)/1000;
-      ctx.textAlign="center"; ctx.textBaseline="middle";
-      for(const p of particles){
-        const local=Math.max(0,Math.min(1,(elapsed-p.delay)/4.8));
-        const eased=1-Math.pow(1-local,3);
-        const dx=p.tx-p.sx, dy=p.ty-p.sy, distance=Math.hypot(dx,dy)||1;
-        const swirl=(1-eased)*Math.sin(elapsed*2.8+p.seed*17)*Math.min(width,height)*.085;
-        const x=p.sx+dx*eased+(-dy/distance)*swirl;
-        const y=p.sy+dy*eased+(dx/distance)*swirl;
-        const landed=local>.93;
-        const twinkle=.84+.16*Math.sin(now*.003+p.seed*32);
-        const star=starGlyphs[Math.floor((p.seed*starGlyphs.length+now*.0018)%starGlyphs.length)];
-        ctx.globalAlpha=landed?.94*twinkle:.98;
-        ctx.fillStyle=landed?p.color:"#fff8ff";
-        ctx.shadowColor=landed?p.color:"#ffffff";
-        ctx.shadowBlur=landed?2.2:8;
-        ctx.font=(p.size*(landed?1:1.18))+'px "Courier New", monospace';
-        ctx.fillText(landed?p.glyph:star,x,y);
+    const cacheFinalPortrait = () => {
+      if (!portraitCtx) return;
+      portraitCtx.clearRect(0, 0, width, height);
+      portraitCtx.font = fontForWidth(width);
+      portraitCtx.textAlign = "center";
+      portraitCtx.textBaseline = "middle";
+      for (const p of particles) {
+        portraitCtx.globalAlpha = 0.98;
+        portraitCtx.fillStyle = p.color;
+        portraitCtx.fillText(p.glyph, p.tx, p.ty);
       }
-      ctx.shadowBlur=0;
-      ctx.globalAlpha=.11;
-      ctx.fillStyle="#d9d0ff";
-      for(let y=1;y<height;y+=3) ctx.fillRect(0,y,width,.45);
-      for(let i=0;i<36;i++){
-        const a=i*2.399, drift=(now*.009+i*23)%(Math.max(width,height)*1.5);
-        const x=(Math.cos(a)*drift+width*.5+width*2)%width;
-        const y=(Math.sin(a)*drift+height*.5+height*2)%height;
-        ctx.globalAlpha=.22+.35*(.5+.5*Math.sin(now*.003+i));
-        ctx.fillStyle="#f5eaff";
-        ctx.beginPath();ctx.arc(x,y,.65+(i%3)*.25,0,Math.PI*2);ctx.fill();
+      portraitCtx.globalAlpha = 1;
+      finished = true;
+    };
+
+    const fontForWidth = (w: number) => (w < 390 ? 6.1 : 7.2) + 'px "Courier New", monospace';
+
+    const drawAmbientStars = (now: number) => {
+      for (let i = 0; i < 30; i++) {
+        const angle = i * 2.399;
+        const travel = (now * 0.008 + i * 37) % (Math.max(width, height) * 1.35);
+        const x = (Math.cos(angle) * travel + width * 0.5 + width * 2) % width;
+        const y = (Math.sin(angle) * travel + height * 0.5 + height * 2) % height;
+        ctx.globalAlpha = 0.16 + 0.38 * (0.5 + 0.5 * Math.sin(now * 0.003 + i));
+        ctx.fillStyle = "#f6eaff";
+        ctx.beginPath();
+        ctx.arc(x, y, 0.55 + (i % 3) * 0.25, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.globalAlpha=1;
-      raf=requestAnimationFrame(draw);
+      ctx.globalAlpha = 1;
+    };
+
+    const draw = (now: number) => {
+      if (disposed) return;
+      ctx.clearRect(0, 0, width, height);
+      const elapsed = (now - startedAt) / 1000;
+
+      if (ready && !finished && elapsed >= 5.95) cacheFinalPortrait();
+
+      if (finished) {
+        ctx.drawImage(portraitLayer, 0, 0, width, height);
+        // The completed portrait stays crisp; only a faint light sweep and
+        // tiny stars animate over it instead of redrawing thousands of glyphs.
+        const sweepY = (now * 0.035) % (height + 60) - 30;
+        const sweep = ctx.createLinearGradient(0, sweepY - 18, 0, sweepY + 18);
+        sweep.addColorStop(0, "rgba(225,210,255,0)");
+        sweep.addColorStop(0.5, "rgba(245,231,255,0.10)");
+        sweep.addColorStop(1, "rgba(225,210,255,0)");
+        ctx.fillStyle = sweep;
+        ctx.fillRect(0, sweepY - 18, width, 36);
+        ctx.globalAlpha = 0.075;
+        ctx.fillStyle = "#e6dcff";
+        for (let y = 1; y < height; y += 4) ctx.fillRect(0, y, width, 0.45);
+        ctx.globalAlpha = 1;
+      } else if (ready) {
+        for (const p of particles) {
+          const local = clamp((elapsed - p.delay) / p.duration);
+          const eased = 1 - Math.pow(1 - local, 3);
+          const dx = p.tx - p.sx;
+          const dy = p.ty - p.sy;
+          const distance = Math.hypot(dx, dy) || 1;
+          const swirl = (1 - eased) * Math.sin(elapsed * 2.7 + p.seed * 16) * Math.min(width, height) * 0.075;
+          const x = p.sx + dx * eased - (dy / distance) * swirl;
+          const y = p.sy + dy * eased + (dx / distance) * swirl;
+          const landed = local >= 0.93;
+          const star = starGlyphs[Math.floor((p.seed * starGlyphs.length + now * 0.0017) % starGlyphs.length)];
+          ctx.globalAlpha = landed ? 0.98 : 0.95;
+          ctx.fillStyle = landed ? p.color : "#fff8ff";
+          if (landed) {
+            ctx.shadowBlur = 0;
+            ctx.fillText(p.glyph, x, y);
+          } else {
+            ctx.shadowColor = "#fffaff";
+            ctx.shadowBlur = 5;
+            ctx.fillText(star, x, y);
+          }
+        }
+        ctx.shadowBlur = 0;
+      } else {
+        for (let i = 0; i < 100; i++) {
+          const x = (i * 83 + now * (0.025 + (i % 5) * 0.009)) % (width + 40) - 20;
+          const y = (i * 47 + now * (0.035 + (i % 7) * 0.012)) % (height + 40) - 20;
+          ctx.globalAlpha = 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(now * 0.004 + i));
+          ctx.fillStyle = "#fff3ff";
+          ctx.font = "10px monospace";
+          ctx.fillText(starGlyphs[i % starGlyphs.length], x, y);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      drawAmbientStars(now);
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(draw);
     };
 
     resize();
-    source.onload=()=>{if(disposed)return;try{makeParticles();}catch{ready=false;}};
-    source.onerror=()=>{ready=false;};
-    const handleResize=()=>{resize();if(source.complete&&source.naturalWidth)makeParticles();};
-    window.addEventListener("resize",handleResize);
-    const intro=(now:number)=>{
-      if(disposed)return;
-      if(!ready){
-        ctx.clearRect(0,0,width,height);
-        for(let i=0;i<100;i++){
-          const x=(i*83+now*(.025+(i%5)*.009))%(width+40)-20;
-          const y=(i*47+now*(.035+(i%7)*.012))%(height+40)-20;
-          ctx.globalAlpha=.25+.7*(.5+.5*Math.sin(now*.004+i));
-          ctx.fillStyle="#fff3ff";ctx.font=(8+(i%3)*2)+"px monospace";
-          ctx.fillText(starGlyphs[i%starGlyphs.length],x,y);
-        }
-        ctx.globalAlpha=1; raf=requestAnimationFrame(intro);
-      } else { cancelAnimationFrame(raf); raf=requestAnimationFrame(draw); }
+    source.onload = () => {
+      if (disposed) return;
+      try {
+        makeParticles();
+      } catch {
+        ready = false;
+      }
     };
-    raf=requestAnimationFrame(intro);
-    return ()=>{disposed=true;cancelAnimationFrame(raf);source.onload=null;source.onerror=null;window.removeEventListener("resize",handleResize);};
-  },[]);
-  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="A bright, detailed portrait assembled from hundreds of glowing ASCII characters" />;
+    source.onerror = () => {
+      ready = false;
+    };
+
+    const handleResize = () => {
+      resize();
+      if (source.complete && source.naturalWidth) {
+        try { makeParticles(); } catch { ready = false; }
+      }
+    };
+    window.addEventListener("resize", handleResize);
+    raf = requestAnimationFrame(draw);
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      source.onload = null;
+      source.onerror = null;
+      window.removeEventListener("resize", handleResize);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="A detailed glowing ASCII portrait assembled from stars and characters" />;
 }
 function useAmbientMusic() {
   const [enabled, setEnabled] = useState(true);
