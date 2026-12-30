@@ -39,7 +39,7 @@ function AsciiPortrait() {
     const ramp = "  .,:;irsXA253hMHGS#9B&@";
     const source = new Image();
     source.crossOrigin = "anonymous";
-    source.src = "https://images.unsplash.com/photo-1785273751809-f50baa9f6e0c?auto=format&fit=crop&crop=faces&w=900&h=900&q=85";
+    source.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=900&h=900&q=85";
 
     const build = () => {
       if (!image) return;
@@ -82,7 +82,7 @@ function AsciiPortrait() {
           color:`rgb(${Math.round(R*shade)},${Math.round(G*shade)},${Math.round(B*shade)})`,
           alpha:feather*(.58+contrast*.42),hair,
           lower:Math.max(0,(y/rows-.48)/.52),
-          seed:Math.sin(x*127.1+y*311.7)*43758.5453%1
+          seed:(v=>v-Math.floor(v))(Math.sin(x*127.1+y*311.7)*43758.5453)
         });
       }
     };
@@ -126,7 +126,7 @@ function AsciiPortrait() {
         const amount=Math.sin((blinkPhase/.16)*Math.PI);
         ctx.globalAlpha=.55*amount;
         ctx.fillStyle="#17101f";
-        ctx.fillRect(width*.36,height*.37,width*.28,Math.max(1,height*.012));
+        ctx.fillRect(width*.365,height*.365,width*.105,Math.max(1,height*.012));\n        ctx.fillRect(width*.53,height*.365,width*.105,Math.max(1,height*.012));
       }
       // A restrained text shadow gives the glyphs a soft luminous edge.
       ctx.shadowColor = "rgba(205, 165, 255, .42)";
