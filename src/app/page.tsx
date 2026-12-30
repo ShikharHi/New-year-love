@@ -29,23 +29,24 @@ function AsciiPortrait() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
+    const ctx = canvas?.getContext("2d", { alpha: true });
     if (!canvas || !ctx) return;
     let raf = 0, disposed = false, startedAt = 0;
     let width = 0, height = 0, dpr = 1, ready = false;
-    type Particle = { sx:number; sy:number; tx:number; ty:number; x:number; y:number; glyph:string; color:string; delay:number; seed:number; size:number };
+    type Particle = { sx:number; sy:number; tx:number; ty:number; glyph:string; color:string; delay:number; seed:number; size:number };
     let particles: Particle[] = [];
-    const ramp = " .,:;irsXA253hMHGS#9B&@";
-    const stars = ["✦","✧","⋆","✶","·","*"];
+    const ramp = ".,:;irsXA253hMHGS#9B&@";
+    const starGlyphs = ["✦","✧","⋆","✶","·","*"];
     const source = new Image();
     source.crossOrigin = "anonymous";
-    source.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=900&h=1100&q=90";
+    source.decoding = "async";
+    source.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=1000&h=1250&q=95";
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(280, Math.min(660, rect.width || 420));
-      height = width * 1.12;
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      height = width * 1.28;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width*dpr);
       canvas.height = Math.round(height*dpr);
       canvas.style.height = height + "px";
@@ -53,40 +54,37 @@ function AsciiPortrait() {
     };
 
     const makeParticles = () => {
-      const cols = width < 380 ? 48 : 62;
-      const rows = Math.round(cols * 1.12);
+      const cols = width < 390 ? 76 : 104;
+      const rows = Math.round(cols * 1.28);
       const off = document.createElement("canvas");
-      off.width=cols; off.height=rows;
-      const octx=off.getContext("2d",{willReadFrequently:true});
-      if(!octx) return;
-      const scale=Math.max(cols/source.width,rows/source.height);
-      const sw=cols/scale, sh=rows/scale;
+      off.width = cols; off.height = rows;
+      const octx = off.getContext("2d", { willReadFrequently:true });
+      if (!octx || !source.naturalWidth) return;
+      const scale = Math.max(cols/source.width, rows/source.height);
+      const sw = cols/scale, sh = rows/scale;
       octx.drawImage(source,(source.width-sw)/2,(source.height-sh)/2,sw,sh,0,0,cols,rows);
-      const data=octx.getImageData(0,0,cols,rows).data;
-      const values:number[]=[];
-      for(let i=0;i<data.length;i+=4) values.push((data[i]*.299+data[i+1]*.587+data[i+2]*.114)/255);
-      const sorted=[...values].sort((a,b)=>a-b);
-      const lo=sorted[Math.floor(sorted.length*.025)]||0;
-      const hi=sorted[Math.floor(sorted.length*.975)]||1;
-      const cellW=width/cols, cellH=height/rows;
-      particles=[];
-      for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+      const data = octx.getImageData(0,0,cols,rows).data;
+      const cellW = width/cols, cellH = height/rows;
+      particles = [];
+      for (let y=0; y<rows; y++) for (let x=0; x<cols; x++) {
         const i=(y*cols+x)*4;
-        const lum=values[y*cols+x];
-        const contrast=Math.max(0,Math.min(1,(lum-lo)/(hi-lo||1)));
+        const R=data[i], G=data[i+1], B=data[i+2];
+        const lum=(R*.299+G*.587+B*.114)/255;
+        const contrast=Math.max(0,Math.min(1,Math.pow(Math.max(0,Math.min(1,(lum-.055)*1.34)),.78)));
         const glyph=ramp[Math.min(ramp.length-1,Math.floor(contrast*(ramp.length-1)))];
-        const edge=Math.min(x,cols-1-x,y,rows-1-y);
-        if(edge<1) continue;
-        const tx=(x+.5)*cellW, ty=(y+.5)*cellH;
         const angle=Math.random()*Math.PI*2;
-        const radius=Math.max(width,height)*(.58+Math.random()*.72);
+        const radius=Math.max(width,height)*(.62+Math.random()*.8);
         const sx=width/2+Math.cos(angle)*radius;
         const sy=height/2+Math.sin(angle)*radius;
-        const R=data[i],G=data[i+1],B=data[i+2],seed=Math.random();
+        const lift=.28 + contrast*.22;
+        const rr=Math.round(R+(255-R)*lift);
+        const gg=Math.round(G+(255-G)*lift);
+        const bb=Math.round(B+(255-B)*lift);
+        const seed=Math.random();
         particles.push({
-          sx,sy,tx,ty,x:sx,y:sy,glyph,
-          color:"rgb("+Math.round(R*(.52+.48*contrast))+","+Math.round(G*(.52+.48*contrast))+","+Math.round(B*(.52+.48*contrast))+")",
-          delay:Math.random()*1.05,seed,size:cellW*(.78+seed*.18)
+          sx,sy,tx:(x+.5)*cellW,ty:(y+.5)*cellH,glyph,
+          color:"rgb("+rr+","+gg+","+bb+")",
+          delay:Math.random()*.9,seed,size:Math.max(5.1,cellW*1.12)
         });
       }
       ready=true;
@@ -97,33 +95,35 @@ function AsciiPortrait() {
       if(disposed)return;
       ctx.clearRect(0,0,width,height);
       const elapsed=(now-startedAt)/1000;
-      const starChars=["✦","✧","⋆","✶","·","*"];
-      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
       for(const p of particles){
-        const local=Math.max(0,Math.min(1,(elapsed-p.delay)/4.4));
+        const local=Math.max(0,Math.min(1,(elapsed-p.delay)/4.8));
         const eased=1-Math.pow(1-local,3);
-        const swirl=(1-eased)*Math.sin(elapsed*2.6+p.seed*13)*Math.min(width,height)*.10;
-        const dx=p.tx-p.sx,dy=p.ty-p.sy,distance=Math.hypot(dx,dy)||1;
-        p.x=p.sx+dx*eased+(-dy/distance)*swirl;
-        p.y=p.sy+dy*eased+(dx/distance)*swirl;
-        const landed=local>.94;
-        const twinkle=.68+.32*Math.sin(now*.004+p.seed*28);
-        const star=starChars[Math.floor((p.seed*starChars.length+now*.0015)%starChars.length)];
-        ctx.globalAlpha=landed?.9*twinkle:.95*(1-local*.18);
-        ctx.fillStyle=landed?p.color:"#f4e8ff";
-        ctx.shadowColor=landed?"#c89aff":"#fff";
-        ctx.shadowBlur=landed?5:10;
-        ctx.font=(Math.max(5,p.size*(landed?1:1.15)))+"px ui-monospace,monospace";
-        ctx.fillText(landed?p.glyph:star,p.x,p.y);
+        const dx=p.tx-p.sx, dy=p.ty-p.sy, distance=Math.hypot(dx,dy)||1;
+        const swirl=(1-eased)*Math.sin(elapsed*2.8+p.seed*17)*Math.min(width,height)*.085;
+        const x=p.sx+dx*eased+(-dy/distance)*swirl;
+        const y=p.sy+dy*eased+(dx/distance)*swirl;
+        const landed=local>.93;
+        const twinkle=.84+.16*Math.sin(now*.003+p.seed*32);
+        const star=starGlyphs[Math.floor((p.seed*starGlyphs.length+now*.0018)%starGlyphs.length)];
+        ctx.globalAlpha=landed?.94*twinkle:.98;
+        ctx.fillStyle=landed?p.color:"#fff8ff";
+        ctx.shadowColor=landed?p.color:"#ffffff";
+        ctx.shadowBlur=landed?2.2:8;
+        ctx.font=(p.size*(landed?1:1.18))+'px "Courier New", monospace';
+        ctx.fillText(landed?p.glyph:star,x,y);
       }
       ctx.shadowBlur=0;
-      for(let i=0;i<44;i++){
-        const a=i*2.399,drift=(now*.012+i*19)%(Math.max(width,height)*1.5);
+      ctx.globalAlpha=.11;
+      ctx.fillStyle="#d9d0ff";
+      for(let y=1;y<height;y+=3) ctx.fillRect(0,y,width,.45);
+      for(let i=0;i<36;i++){
+        const a=i*2.399, drift=(now*.009+i*23)%(Math.max(width,height)*1.5);
         const x=(Math.cos(a)*drift+width*.5+width*2)%width;
         const y=(Math.sin(a)*drift+height*.5+height*2)%height;
-        ctx.globalAlpha=.2+.45*(.5+.5*Math.sin(now*.003+i));
-        ctx.fillStyle="#ead7ff";
-        ctx.beginPath();ctx.arc(x,y,.55+(i%3)*.3,0,Math.PI*2);ctx.fill();
+        ctx.globalAlpha=.22+.35*(.5+.5*Math.sin(now*.003+i));
+        ctx.fillStyle="#f5eaff";
+        ctx.beginPath();ctx.arc(x,y,.65+(i%3)*.25,0,Math.PI*2);ctx.fill();
       }
       ctx.globalAlpha=1;
       raf=requestAnimationFrame(draw);
@@ -138,27 +138,21 @@ function AsciiPortrait() {
       if(disposed)return;
       if(!ready){
         ctx.clearRect(0,0,width,height);
-        for(let i=0;i<95;i++){
+        for(let i=0;i<100;i++){
           const x=(i*83+now*(.025+(i%5)*.009))%(width+40)-20;
           const y=(i*47+now*(.035+(i%7)*.012))%(height+40)-20;
           ctx.globalAlpha=.25+.7*(.5+.5*Math.sin(now*.004+i));
-          ctx.fillStyle="#f6eaff";
-          ctx.font=(7+(i%3)*2)+"px monospace";
-          ctx.fillText(stars[i%stars.length],x,y);
+          ctx.fillStyle="#fff3ff";ctx.font=(8+(i%3)*2)+"px monospace";
+          ctx.fillText(starGlyphs[i%starGlyphs.length],x,y);
         }
-        ctx.globalAlpha=1;
-        raf=requestAnimationFrame(intro);
-      } else {
-        cancelAnimationFrame(raf);
-        raf=requestAnimationFrame(draw);
-      }
+        ctx.globalAlpha=1; raf=requestAnimationFrame(intro);
+      } else { cancelAnimationFrame(raf); raf=requestAnimationFrame(draw); }
     };
     raf=requestAnimationFrame(intro);
     return ()=>{disposed=true;cancelAnimationFrame(raf);source.onload=null;source.onerror=null;window.removeEventListener("resize",handleResize);};
   },[]);
-  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="Glowing stars fly in from every direction and assemble into an animated ASCII portrait" />;
+  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="A bright, detailed portrait assembled from hundreds of glowing ASCII characters" />;
 }
-
 function useAmbientMusic() {
   const [enabled, setEnabled] = useState(true);
   const [playing, setPlaying] = useState(false);
