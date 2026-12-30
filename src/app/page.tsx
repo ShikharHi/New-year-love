@@ -63,7 +63,7 @@ function AsciiPortrait() {
       for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) values.push(lum(x,y));
       values.sort((a,b)=>a-b);
       const lo=values[Math.floor(values.length*.035)]||0;
-      const hi=values[Math.floor(values.length*.965]||1;
+      const hi=values[Math.floor(values.length*.965)]||1;
       cells=[];
       for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
         const i=(y*cols+x)*4;
@@ -128,21 +128,9 @@ function AsciiPortrait() {
         ctx.fillStyle="#17101f";
         ctx.fillRect(width*.36,height*.37,width*.28,Math.max(1,height*.012));
       }
-      // Character bloom is rendered at reduced resolution for mobile performance.
-      ctx.globalAlpha=1;
-      const glow=ctx.getImageData(0,0,canvas.width,canvas.height);
-      const bloom=document.createElement("canvas");
-      bloom.width=Math.max(1,Math.round(canvas.width/5));
-      bloom.height=Math.max(1,Math.round(canvas.height/5));
-      const bctx=bloom.getContext("2d");
-      if(bctx){
-        const temp=document.createElement("canvas");temp.width=canvas.width;temp.height=canvas.height;
-        temp.getContext("2d")?.putImageData(glow,0,0);
-        bctx.filter="blur(3px)";
-        bctx.drawImage(temp,0,0,bloom.width,bloom.height);
-        ctx.save();ctx.globalCompositeOperation="screen";ctx.globalAlpha=.28;ctx.filter="blur(5px)";
-        ctx.drawImage(bloom,0,0,width,height);ctx.restore();
-      }
+      // A restrained text shadow gives the glyphs a soft luminous edge.
+      ctx.shadowColor = "rgba(205, 165, 255, .42)";
+      ctx.shadowBlur = 5;
       // Floating dust and little cursor-independent twinkles.
       for(let i=0;i<32;i++){
         const x=(Math.sin(i*91.7+t*.32)*.5+.5)*width;
