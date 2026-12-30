@@ -31,120 +31,132 @@ function AsciiPortrait() {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    let raf = 0;
-    let disposed = false;
-    let start = performance.now();
-    let cells: Array<{x:number;y:number;ch:string;color:string;alpha:number;hair:number;lower:number;seed:number}> = [];
-    let image: HTMLImageElement | null = null;
-    const ramp = "  .,:;irsXA253hMHGS#9B&@";
+    let raf = 0, disposed = false, startedAt = 0;
+    let width = 0, height = 0, dpr = 1, ready = false;
+    type Particle = { sx:number; sy:number; tx:number; ty:number; x:number; y:number; glyph:string; color:string; delay:number; seed:number; size:number };
+    let particles: Particle[] = [];
+    const ramp = " .,:;irsXA253hMHGS#9B&@";
+    const stars = ["✦","✧","⋆","✶","·","*"];
     const source = new Image();
     source.crossOrigin = "anonymous";
-    source.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=900&h=900&q=85";
+    source.src = "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&crop=faces&w=900&h=1100&q=90";
 
-    const build = () => {
-      if (!image) return;
-      const cols = 76;
-      const rows = 90;
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(280, Math.min(660, rect.width || 420));
+      height = width * 1.12;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width*dpr);
+      canvas.height = Math.round(height*dpr);
+      canvas.style.height = height + "px";
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    };
+
+    const makeParticles = () => {
+      const cols = width < 380 ? 48 : 62;
+      const rows = Math.round(cols * 1.12);
       const off = document.createElement("canvas");
-      off.width = cols;
-      off.height = rows;
-      const octx = off.getContext("2d", {willReadFrequently:true});
-      if (!octx) return;
-      // Cover-crop to a portrait frame without stretching the source.
-      const scale = Math.max(cols / image.width, rows / image.height);
-      const sw = cols / scale, sh = rows / scale;
-      octx.drawImage(image, (image.width-sw)/2, (image.height-sh)/2, sw, sh, 0, 0, cols, rows);
-      const data = octx.getImageData(0,0,cols,rows).data;
-      const lum = (x:number,y:number) => {
-        const i=(Math.max(0,Math.min(rows-1,y))*cols+Math.max(0,Math.min(cols-1,x)))*4;
-        return (data[i]*.299+data[i+1]*.587+data[i+2]*.114)/255;
-      };
+      off.width=cols; off.height=rows;
+      const octx=off.getContext("2d",{willReadFrequently:true});
+      if(!octx) return;
+      const scale=Math.max(cols/source.width,rows/source.height);
+      const sw=cols/scale, sh=rows/scale;
+      octx.drawImage(source,(source.width-sw)/2,(source.height-sh)/2,sw,sh,0,0,cols,rows);
+      const data=octx.getImageData(0,0,cols,rows).data;
       const values:number[]=[];
-      for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) values.push(lum(x,y));
-      values.sort((a,b)=>a-b);
-      const lo=values[Math.floor(values.length*.035)]||0;
-      const hi=values[Math.floor(values.length*.965)]||1;
-      cells=[];
+      for(let i=0;i<data.length;i+=4) values.push((data[i]*.299+data[i+1]*.587+data[i+2]*.114)/255);
+      const sorted=[...values].sort((a,b)=>a-b);
+      const lo=sorted[Math.floor(sorted.length*.025)]||0;
+      const hi=sorted[Math.floor(sorted.length*.975)]||1;
+      const cellW=width/cols, cellH=height/rows;
+      particles=[];
       for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
         const i=(y*cols+x)*4;
-        const base=lum(x,y);
-        let local=0,n=0;
-        for(let yy=-2;yy<=2;yy++) for(let xx=-3;xx<=3;xx++){local+=lum(x+xx,y+yy);n++;}
-        const contrast=Math.max(0,Math.min(1,(base+(base-local/n)*1.4-lo)/(hi-lo||1)));
-        const idx=Math.max(0,Math.min(ramp.length-1,Math.round(contrast*(ramp.length-1))));
+        const lum=values[y*cols+x];
+        const contrast=Math.max(0,Math.min(1,(lum-lo)/(hi-lo||1)));
+        const glyph=ramp[Math.min(ramp.length-1,Math.floor(contrast*(ramp.length-1)))];
         const edge=Math.min(x,cols-1-x,y,rows-1-y);
-        const feather=Math.min(1,edge/7);
-        const R=data[i],G=data[i+1],B=data[i+2];
-        const shade=.34+.66*contrast;
-        const hair=(y<rows*.58 && (x<cols*.2||x>cols*.8))?1:0;
-        cells.push({
-          x,y,ch:ramp[idx],
-          color:`rgb(${Math.round(R*shade)},${Math.round(G*shade)},${Math.round(B*shade)})`,
-          alpha:feather*(.58+contrast*.42),hair,
-          lower:Math.max(0,(y/rows-.48)/.52),
-          seed:(v=>v-Math.floor(v))(Math.sin(x*127.1+y*311.7)*43758.5453)
+        if(edge<1) continue;
+        const tx=(x+.5)*cellW, ty=(y+.5)*cellH;
+        const angle=Math.random()*Math.PI*2;
+        const radius=Math.max(width,height)*(.58+Math.random()*.72);
+        const sx=width/2+Math.cos(angle)*radius;
+        const sy=height/2+Math.sin(angle)*radius;
+        const R=data[i],G=data[i+1],B=data[i+2],seed=Math.random();
+        particles.push({
+          sx,sy,tx,ty,x:sx,y:sy,glyph,
+          color:"rgb("+Math.round(R*(.52+.48*contrast))+","+Math.round(G*(.52+.48*contrast))+","+Math.round(B*(.52+.48*contrast))+")",
+          delay:Math.random()*1.05,seed,size:cellW*(.78+seed*.18)
         });
       }
+      ready=true;
+      startedAt=performance.now();
     };
-    source.onload=()=>{image=source;try{build();}catch{cells=[];}};
-    source.onerror=()=>{cells=[];};
-    const render=(now:number)=>{
+
+    const draw = (now:number) => {
       if(disposed)return;
-      const width=Math.min(640,Math.max(290,canvas.clientWidth||480));
-      const height=width*1.18;
-      const dpr=Math.min(window.devicePixelRatio||1,2);
-      if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
-        canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
-      }
-      ctx.setTransform(dpr,0,0,dpr,0,0);
       ctx.clearRect(0,0,width,height);
-      const t=(now-start)/1000;
-      const cols=76,rows=90,cellW=width/cols,cellH=height/rows;
-      const reveal=Math.min(1,Math.max(0,(t-.25)/3.4));
+      const elapsed=(now-startedAt)/1000;
+      const starChars=["✦","✧","⋆","✶","·","*"];
       ctx.textAlign="center";ctx.textBaseline="middle";
-      ctx.font=`bold ${Math.max(4.8,cellH*.94)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      const breath=Math.sin(t*1.35)*1.35;
-      for(const c of cells){
-        const delay=.15+(Math.hypot((c.x-38)/42,(c.y-35)/55))*.65;
-        const progress=Math.min(1,Math.max(0,(t-delay)/.72));
-        if(progress<=0)continue;
-        const scramble="!<>-_\\\\/[]{}=+*^?#%@$&01";
-        const ch=progress<1?scramble[Math.floor(t*32+c.seed*100+scramble.length)%scramble.length]:c.ch;
-        let x=(c.x+.5)*cellW;
-        let y=(c.y+.5)*cellH;
-        y-=breath*c.lower;
-        // Fine, independent strand movement on the outer hair silhouette.
-        if(c.hair){const gust=Math.sin(t*.8+c.x*.17+c.y*.05)*1.15;x+=gust*(c.x<20?-1:1);}
-        const alpha=c.alpha*(progress<1?progress:1);
-        ctx.globalAlpha=alpha;
-        ctx.fillStyle=c.color;
-        ctx.fillText(ch,x,y);
+      for(const p of particles){
+        const local=Math.max(0,Math.min(1,(elapsed-p.delay)/4.4));
+        const eased=1-Math.pow(1-local,3);
+        const swirl=(1-eased)*Math.sin(elapsed*2.6+p.seed*13)*Math.min(width,height)*.10;
+        const dx=p.tx-p.sx,dy=p.ty-p.sy,distance=Math.hypot(dx,dy)||1;
+        p.x=p.sx+dx*eased+(-dy/distance)*swirl;
+        p.y=p.sy+dy*eased+(dx/distance)*swirl;
+        const landed=local>.94;
+        const twinkle=.68+.32*Math.sin(now*.004+p.seed*28);
+        const star=starChars[Math.floor((p.seed*starChars.length+now*.0015)%starChars.length)];
+        ctx.globalAlpha=landed?.9*twinkle:.95*(1-local*.18);
+        ctx.fillStyle=landed?p.color:"#f4e8ff";
+        ctx.shadowColor=landed?"#c89aff":"#fff";
+        ctx.shadowBlur=landed?5:10;
+        ctx.font=(Math.max(5,p.size*(landed?1:1.15)))+"px ui-monospace,monospace";
+        ctx.fillText(landed?p.glyph:star,p.x,p.y);
       }
-      // A natural blink-like eyelid sweep at the approximate eye line.
-      const blinkPhase=(t%5.1);
-      if(blinkPhase<.16){
-        const amount=Math.sin((blinkPhase/.16)*Math.PI);
-        ctx.globalAlpha=.55*amount;
-        ctx.fillStyle="#17101f";
-        ctx.fillRect(width*.365,height*.365,width*.105,Math.max(1,height*.012));\n        ctx.fillRect(width*.53,height*.365,width*.105,Math.max(1,height*.012));
-      }
-      // A restrained text shadow gives the glyphs a soft luminous edge.
-      ctx.shadowColor = "rgba(205, 165, 255, .42)";
-      ctx.shadowBlur = 5;
-      // Floating dust and little cursor-independent twinkles.
-      for(let i=0;i<32;i++){
-        const x=(Math.sin(i*91.7+t*.32)*.5+.5)*width;
-        const y=(Math.cos(i*37.1+t*.25)*.5+.5)*height;
-        ctx.globalAlpha=.18+.5*(.5+.5*Math.sin(t*2+i));
-        ctx.fillStyle="#f4dfff";ctx.fillRect(x,y,1.2,1.2);
+      ctx.shadowBlur=0;
+      for(let i=0;i<44;i++){
+        const a=i*2.399,drift=(now*.012+i*19)%(Math.max(width,height)*1.5);
+        const x=(Math.cos(a)*drift+width*.5+width*2)%width;
+        const y=(Math.sin(a)*drift+height*.5+height*2)%height;
+        ctx.globalAlpha=.2+.45*(.5+.5*Math.sin(now*.003+i));
+        ctx.fillStyle="#ead7ff";
+        ctx.beginPath();ctx.arc(x,y,.55+(i%3)*.3,0,Math.PI*2);ctx.fill();
       }
       ctx.globalAlpha=1;
-      raf=requestAnimationFrame(render);
+      raf=requestAnimationFrame(draw);
     };
-    raf=requestAnimationFrame(render);
-    return ()=>{disposed=true;cancelAnimationFrame(raf);source.onload=null;source.onerror=null;};
+
+    resize();
+    source.onload=()=>{if(disposed)return;try{makeParticles();}catch{ready=false;}};
+    source.onerror=()=>{ready=false;};
+    const handleResize=()=>{resize();if(source.complete&&source.naturalWidth)makeParticles();};
+    window.addEventListener("resize",handleResize);
+    const intro=(now:number)=>{
+      if(disposed)return;
+      if(!ready){
+        ctx.clearRect(0,0,width,height);
+        for(let i=0;i<95;i++){
+          const x=(i*83+now*(.025+(i%5)*.009))%(width+40)-20;
+          const y=(i*47+now*(.035+(i%7)*.012))%(height+40)-20;
+          ctx.globalAlpha=.25+.7*(.5+.5*Math.sin(now*.004+i));
+          ctx.fillStyle="#f6eaff";
+          ctx.font=(7+(i%3)*2)+"px monospace";
+          ctx.fillText(stars[i%stars.length],x,y);
+        }
+        ctx.globalAlpha=1;
+        raf=requestAnimationFrame(intro);
+      } else {
+        cancelAnimationFrame(raf);
+        raf=requestAnimationFrame(draw);
+      }
+    };
+    raf=requestAnimationFrame(intro);
+    return ()=>{disposed=true;cancelAnimationFrame(raf);source.onload=null;source.onerror=null;window.removeEventListener("resize",handleResize);};
   },[]);
-  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="Animated, photo-derived ASCII portrait with glowing characters, breathing motion and blinking effect" />;
+  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="Glowing stars fly in from every direction and assemble into an animated ASCII portrait" />;
 }
 
 function useAmbientMusic() {
