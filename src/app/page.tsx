@@ -29,94 +29,134 @@ function AsciiPortrait() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
     let raf = 0;
-    let frame = 0;
     let disposed = false;
-    const columns = 76;
-    const rows = 48;
-    const glyphs = "  .,:;irsXA253hMHGS#9B&@";
+    let start = performance.now();
+    let cells: Array<{x:number;y:number;ch:string;color:string;alpha:number;hair:number;lower:number;seed:number}> = [];
+    let image: HTMLImageElement | null = null;
+    const ramp = "  .,:;irsXA253hMHGS#9B&@";
     const source = new Image();
     source.crossOrigin = "anonymous";
     source.src = "https://images.unsplash.com/photo-1785273751809-f50baa9f6e0c?auto=format&fit=crop&crop=faces&w=900&h=900&q=85";
-    const sample = document.createElement("canvas");
-    sample.width = columns;
-    sample.height = rows;
-    const sampleCtx = sample.getContext("2d", { willReadFrequently: true });
-    if (!sampleCtx) return;
-    let pixels: Uint8ClampedArray | null = null;
-    const render = () => {
-      if (disposed) return;
-      const width = Math.min(680, Math.max(280, canvas.clientWidth || 500));
-      const height = Math.round(width * (rows / columns) * 1.72);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, width, height);
-      const cellW = width / columns;
-      const cellH = height / rows;
-      if (pixels) {
-        ctx.font = `${Math.max(5.5, cellH * 0.94)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        const reveal = Math.min(1, frame / 170);
-        for (let y = 0; y < rows; y++) {
-          for (let x = 0; x < columns; x++) {
-            const index = (y * columns + x) * 4;
-            const brightness = (pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114) / 255;
-            const threshold = ((x * 17 + y * 31) % 100) / 100;
-            if (threshold > reveal) continue;
-            const glyphIndex = Math.min(glyphs.length - 1, Math.floor((1 - brightness) * (glyphs.length - 1)));
-            const twinkle = 0.5 + 0.5 * Math.sin(frame * 0.045 + x * 0.34 + y * 0.62);
-            const alpha = 0.48 + twinkle * 0.48;
-            ctx.fillStyle = `rgba(${205 + Math.floor(twinkle * 45)}, ${178 + Math.floor(twinkle * 42)}, 255, ${alpha})`;
-            ctx.fillText(glyphs[glyphIndex], x * cellW + cellW / 2, y * cellH + cellH / 2);
-          }
-        }
-      } else {
-        ctx.fillStyle = "rgba(226, 195, 245, .8)";
-        ctx.font = "13px ui-monospace, monospace";
-        ctx.textAlign = "center";
-        ctx.fillText("gathering starlight…", width / 2, height / 2);
-      }
-      for (let i = 0; i < 62; i++) {
-        const x = (Math.sin(i * 91.7 + frame * 0.008) * 0.5 + 0.5) * width;
-        const y = (Math.cos(i * 37.1 + frame * 0.01) * 0.5 + 0.5) * height;
-        const a = 0.15 + (0.5 + 0.5 * Math.sin(frame * 0.05 + i)) * 0.65;
-        ctx.fillStyle = `rgba(255, 226, 250, ${a})`;
-        ctx.beginPath();
-        ctx.arc(x, y, 0.7 + (i % 3) * 0.35, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      frame++;
-      raf = requestAnimationFrame(render);
-    };
-    source.onload = () => {
-      try {
-        sampleCtx.drawImage(source, 0, 0, columns, rows);
-        pixels = sampleCtx.getImageData(0, 0, columns, rows).data;
-      } catch {
-        pixels = null;
+
+    const build = () => {
+      if (!image) return;
+      const cols = 76;
+      const rows = 90;
+      const off = document.createElement("canvas");
+      off.width = cols;
+      off.height = rows;
+      const octx = off.getContext("2d", {willReadFrequently:true});
+      if (!octx) return;
+      // Cover-crop to a portrait frame without stretching the source.
+      const scale = Math.max(cols / image.width, rows / image.height);
+      const sw = cols / scale, sh = rows / scale;
+      octx.drawImage(image, (image.width-sw)/2, (image.height-sh)/2, sw, sh, 0, 0, cols, rows);
+      const data = octx.getImageData(0,0,cols,rows).data;
+      const lum = (x:number,y:number) => {
+        const i=(Math.max(0,Math.min(rows-1,y))*cols+Math.max(0,Math.min(cols-1,x)))*4;
+        return (data[i]*.299+data[i+1]*.587+data[i+2]*.114)/255;
+      };
+      const values:number[]=[];
+      for(let y=0;y<rows;y++) for(let x=0;x<cols;x++) values.push(lum(x,y));
+      values.sort((a,b)=>a-b);
+      const lo=values[Math.floor(values.length*.035)]||0;
+      const hi=values[Math.floor(values.length*.965]||1;
+      cells=[];
+      for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+        const i=(y*cols+x)*4;
+        const base=lum(x,y);
+        let local=0,n=0;
+        for(let yy=-2;yy<=2;yy++) for(let xx=-3;xx<=3;xx++){local+=lum(x+xx,y+yy);n++;}
+        const contrast=Math.max(0,Math.min(1,(base+(base-local/n)*1.4-lo)/(hi-lo||1)));
+        const idx=Math.max(0,Math.min(ramp.length-1,Math.round(contrast*(ramp.length-1))));
+        const edge=Math.min(x,cols-1-x,y,rows-1-y);
+        const feather=Math.min(1,edge/7);
+        const R=data[i],G=data[i+1],B=data[i+2];
+        const shade=.34+.66*contrast;
+        const hair=(y<rows*.58 && (x<cols*.2||x>cols*.8))?1:0;
+        cells.push({
+          x,y,ch:ramp[idx],
+          color:`rgb(${Math.round(R*shade)},${Math.round(G*shade)},${Math.round(B*shade)})`,
+          alpha:feather*(.58+contrast*.42),hair,
+          lower:Math.max(0,(y/rows-.48)/.52),
+          seed:Math.sin(x*127.1+y*311.7)*43758.5453%1
+        });
       }
     };
-    source.onerror = () => { pixels = null; };
-    render();
-    const resize = () => { if (canvas) canvas.style.height = "auto"; };
-    window.addEventListener("resize", resize);
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(raf);
-      source.onload = null;
-      source.onerror = null;
-      window.removeEventListener("resize", resize);
+    source.onload=()=>{image=source;try{build();}catch{cells=[];}};
+    source.onerror=()=>{cells=[];};
+    const render=(now:number)=>{
+      if(disposed)return;
+      const width=Math.min(640,Math.max(290,canvas.clientWidth||480));
+      const height=width*1.18;
+      const dpr=Math.min(window.devicePixelRatio||1,2);
+      if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+        canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
+      }
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+      ctx.clearRect(0,0,width,height);
+      const t=(now-start)/1000;
+      const cols=76,rows=90,cellW=width/cols,cellH=height/rows;
+      const reveal=Math.min(1,Math.max(0,(t-.25)/3.4));
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.font=`bold ${Math.max(4.8,cellH*.94)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const breath=Math.sin(t*1.35)*1.35;
+      for(const c of cells){
+        const delay=.15+(Math.hypot((c.x-38)/42,(c.y-35)/55))*.65;
+        const progress=Math.min(1,Math.max(0,(t-delay)/.72));
+        if(progress<=0)continue;
+        const scramble="!<>-_\\\\/[]{}=+*^?#%@$&01";
+        const ch=progress<1?scramble[Math.floor(t*32+c.seed*100+scramble.length)%scramble.length]:c.ch;
+        let x=(c.x+.5)*cellW;
+        let y=(c.y+.5)*cellH;
+        y-=breath*c.lower;
+        // Fine, independent strand movement on the outer hair silhouette.
+        if(c.hair){const gust=Math.sin(t*.8+c.x*.17+c.y*.05)*1.15;x+=gust*(c.x<20?-1:1);}
+        const alpha=c.alpha*(progress<1?progress:1);
+        ctx.globalAlpha=alpha;
+        ctx.fillStyle=c.color;
+        ctx.fillText(ch,x,y);
+      }
+      // A natural blink-like eyelid sweep at the approximate eye line.
+      const blinkPhase=(t%5.1);
+      if(blinkPhase<.16){
+        const amount=Math.sin((blinkPhase/.16)*Math.PI);
+        ctx.globalAlpha=.55*amount;
+        ctx.fillStyle="#17101f";
+        ctx.fillRect(width*.36,height*.37,width*.28,Math.max(1,height*.012));
+      }
+      // Character bloom is rendered at reduced resolution for mobile performance.
+      ctx.globalAlpha=1;
+      const glow=ctx.getImageData(0,0,canvas.width,canvas.height);
+      const bloom=document.createElement("canvas");
+      bloom.width=Math.max(1,Math.round(canvas.width/5));
+      bloom.height=Math.max(1,Math.round(canvas.height/5));
+      const bctx=bloom.getContext("2d");
+      if(bctx){
+        const temp=document.createElement("canvas");temp.width=canvas.width;temp.height=canvas.height;
+        temp.getContext("2d")?.putImageData(glow,0,0);
+        bctx.filter="blur(3px)";
+        bctx.drawImage(temp,0,0,bloom.width,bloom.height);
+        ctx.save();ctx.globalCompositeOperation="screen";ctx.globalAlpha=.28;ctx.filter="blur(5px)";
+        ctx.drawImage(bloom,0,0,width,height);ctx.restore();
+      }
+      // Floating dust and little cursor-independent twinkles.
+      for(let i=0;i<32;i++){
+        const x=(Math.sin(i*91.7+t*.32)*.5+.5)*width;
+        const y=(Math.cos(i*37.1+t*.25)*.5+.5)*height;
+        ctx.globalAlpha=.18+.5*(.5+.5*Math.sin(t*2+i));
+        ctx.fillStyle="#f4dfff";ctx.fillRect(x,y,1.2,1.2);
+      }
+      ctx.globalAlpha=1;
+      raf=requestAnimationFrame(render);
     };
-  }, []);
-  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="ASCII art portrait made from a temporary Unsplash portrait photo" />;
+    raf=requestAnimationFrame(render);
+    return ()=>{disposed=true;cancelAnimationFrame(raf);source.onload=null;source.onerror=null;};
+  },[]);
+  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="Animated, photo-derived ASCII portrait with glowing characters, breathing motion and blinking effect" />;
 }
 
 function useAmbientMusic() {
@@ -210,7 +250,7 @@ export default function Home() {
             <h3 className="vaidehi-name">V A I D E H I</h3>
             <p className="portrait-quote">“In a universe full of stars, you are my favourite.”</p>
             <button className="primary" onClick={next}>There's more for you <ArrowRight size={17} /></button>
-            <p className="tiny">Temporary demo portrait from Unsplash — not Vaidehi. Replace this photo with hers before sharing.</p>
+            <p className="tiny">A living portrait, written in light. Demo photo only — replace with Vaidehi's photo before sharing.</p>
           </div>}
           {scene === "memories" && <div className="center">
             <p className="kicker">CHAPTER ONE · LITTLE TIME CAPSULE</p><h2>Little things can become<br /><em>the biggest memories.</em></h2>
