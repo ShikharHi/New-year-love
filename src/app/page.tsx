@@ -32,58 +32,91 @@ function AsciiPortrait() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    let frame = 0;
     let raf = 0;
-    const glyphs = " .,:;i1tfLCG08@";
-    const draw = () => {
-      const width = Math.min(620, Math.max(280, canvas.clientWidth));
-      const height = Math.round(width * 0.72);
+    let frame = 0;
+    let disposed = false;
+    const columns = 76;
+    const rows = 48;
+    const glyphs = "  .,:;irsXA253hMHGS#9B&@";
+    const source = new Image();
+    source.crossOrigin = "anonymous";
+    source.src = "https://images.unsplash.com/photo-1785273751809-f50baa9f6e0c?auto=format&fit=crop&crop=faces&w=900&h=900&q=85";
+    const sample = document.createElement("canvas");
+    sample.width = columns;
+    sample.height = rows;
+    const sampleCtx = sample.getContext("2d", { willReadFrequently: true });
+    if (!sampleCtx) return;
+    let pixels: Uint8ClampedArray | null = null;
+    const render = () => {
+      if (disposed) return;
+      const width = Math.min(680, Math.max(280, canvas.clientWidth || 500));
+      const height = Math.round(width * (rows / columns) * 1.72);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+      }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-      const cellW = width / 66;
-      const cellH = height / 29;
-      ctx.font = `${Math.max(7, cellH * 0.92)}px monospace`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      for (let y = 0; y < 29; y++) {
-        for (let x = 0; x < 66; x++) {
-          const nx = (x - 32.5) / 23;
-          const ny = (y - 13.5) / 14;
-          const head = (nx * nx) / 0.72 + ((ny + 0.05) * (ny + 0.05)) / 0.9 < 1;
-          const hair = ((nx * nx) / 0.94 + ((ny + 0.28) * (ny + 0.28)) / 1.15 < 1) && ny < 0.58;
-          const shoulders = ny > 0.48 && ny < 1.35 && Math.abs(nx) < (0.2 + (ny - 0.48) * 0.78);
-          const eyeLine = ny > -0.12 && ny < 0.02 && (Math.abs(nx - 0.29) < 0.1 || Math.abs(nx + 0.29) < 0.1);
-          const faceShade = head || hair || shoulders;
-          if (!faceShade) continue;
-          let shade = 0.35 + 0.3 * Math.sin(x * 0.31 + y * 0.17) + 0.2 * Math.cos(y * 0.45);
-          if (eyeLine) shade *= 0.25;
-          if (ny > 0.2 && ny < 0.34 && Math.abs(nx) < 0.23) shade *= 0.45;
-          const twinkle = 0.5 + 0.5 * Math.sin(frame * 0.035 + x * 0.7 + y * 0.42);
-          const char = glyphs[Math.max(0, Math.min(glyphs.length - 1, Math.floor(shade * (glyphs.length - 1))))];
-          ctx.fillStyle = `rgba(${210 + Math.floor(twinkle * 35)}, ${178 + Math.floor(twinkle * 35)}, 238, ${0.28 + twinkle * 0.65})`;
-          ctx.fillText(char, x * cellW + cellW / 2, y * cellH + cellH / 2);
+      const cellW = width / columns;
+      const cellH = height / rows;
+      if (pixels) {
+        ctx.font = `${Math.max(5.5, cellH * 0.94)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const reveal = Math.min(1, frame / 170);
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < columns; x++) {
+            const index = (y * columns + x) * 4;
+            const brightness = (pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114) / 255;
+            const threshold = ((x * 17 + y * 31) % 100) / 100;
+            if (threshold > reveal) continue;
+            const glyphIndex = Math.min(glyphs.length - 1, Math.floor((1 - brightness) * (glyphs.length - 1)));
+            const twinkle = 0.5 + 0.5 * Math.sin(frame * 0.045 + x * 0.34 + y * 0.62);
+            const alpha = 0.48 + twinkle * 0.48;
+            ctx.fillStyle = `rgba(${205 + Math.floor(twinkle * 45)}, ${178 + Math.floor(twinkle * 42)}, 255, ${alpha})`;
+            ctx.fillText(glyphs[glyphIndex], x * cellW + cellW / 2, y * cellH + cellH / 2);
+          }
         }
+      } else {
+        ctx.fillStyle = "rgba(226, 195, 245, .8)";
+        ctx.font = "13px ui-monospace, monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("gathering starlight…", width / 2, height / 2);
       }
-      // A few drifting stars gather around the character portrait.
-      for (let i = 0; i < 42; i++) {
+      for (let i = 0; i < 62; i++) {
         const x = (Math.sin(i * 91.7 + frame * 0.008) * 0.5 + 0.5) * width;
         const y = (Math.cos(i * 37.1 + frame * 0.01) * 0.5 + 0.5) * height;
-        const a = 0.18 + (0.5 + 0.5 * Math.sin(frame * 0.05 + i)) * 0.55;
+        const a = 0.15 + (0.5 + 0.5 * Math.sin(frame * 0.05 + i)) * 0.65;
         ctx.fillStyle = `rgba(255, 226, 250, ${a})`;
-        ctx.fillRect(x, y, 1.3, 1.3);
+        ctx.beginPath();
+        ctx.arc(x, y, 0.7 + (i % 3) * 0.35, 0, Math.PI * 2);
+        ctx.fill();
       }
       frame++;
-      raf = requestAnimationFrame(draw);
+      raf = requestAnimationFrame(render);
     };
-    draw();
-    const resize = () => { if (canvas) { canvas.style.height = "auto"; } };
+    source.onload = () => {
+      try {
+        sampleCtx.drawImage(source, 0, 0, columns, rows);
+        pixels = sampleCtx.getImageData(0, 0, columns, rows).data;
+      } catch {
+        pixels = null;
+      }
+    };
+    source.onerror = () => { pixels = null; };
+    render();
+    const resize = () => { if (canvas) canvas.style.height = "auto"; };
     window.addEventListener("resize", resize);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", resize); };
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      source.onload = null;
+      source.onerror = null;
+      window.removeEventListener("resize", resize);
+    };
   }, []);
-  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="A shimmering placeholder ASCII portrait for Vaidehi" />;
+  return <canvas ref={canvasRef} className="ascii-canvas" aria-label="ASCII art portrait made from a temporary Unsplash portrait photo" />;
 }
 
 function useAmbientMusic() {
@@ -177,7 +210,7 @@ export default function Home() {
             <h3 className="vaidehi-name">V A I D E H I</h3>
             <p className="portrait-quote">“In a universe full of stars, you are my favourite.”</p>
             <button className="primary" onClick={next}>There's more for you <ArrowRight size={17} /></button>
-            <p className="tiny">This is a temporary illustrated ASCII placeholder. We'll replace it with an ASCII conversion of her actual photo.</p>
+            <p className="tiny">Temporary demo portrait from Unsplash — not Vaidehi. Replace this photo with hers before sharing.</p>
           </div>}
           {scene === "memories" && <div className="center">
             <p className="kicker">CHAPTER ONE · LITTLE TIME CAPSULE</p><h2>Little things can become<br /><em>the biggest memories.</em></h2>
