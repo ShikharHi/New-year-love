@@ -435,7 +435,7 @@ export default function Home() {
   useEffect(() => {
     if (scene !== "portrait") return;
     setPortraitPhase("quote");
-    const timer = window.setTimeout(() => setPortraitPhase("assembling"), 0);
+    const timer = window.setTimeout(() => setPortraitPhase("assembling"), 3000);
     return () => window.clearTimeout(timer);
   }, [scene]);
 
@@ -510,9 +510,7 @@ export default function Home() {
                   exit={{ opacity: 0, y: -24, scale: 0.96, filter: "blur(8px)" }}
                   transition={{ duration: 1.15, ease: "easeOut" }}
                 >
-                  <h2>Lots of stars.<br />One moon.</h2>
-                  <p className="moon-line"><em>You.</em></p>
-                  <div className="quote-moon">☾</div>
+                  <h2>There are many stars around,<br />but none compare to my moon.</h2>
                 </motion.div>
               )}
               {portraitPhase !== "quote" && (
@@ -531,7 +529,7 @@ export default function Home() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 1 }}
                     >
-                      <p className="vaidehi-name">Many stars around, but none compare to my moon. ♡</p>
+                      <p className="vaidehi-name">Vaidehi ♡</p>
                       <button className="primary" onClick={next}>
                         Continue <ArrowRight size={17} />
                       </button>
