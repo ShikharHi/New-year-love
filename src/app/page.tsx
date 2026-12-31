@@ -435,7 +435,7 @@ export default function Home() {
   useEffect(() => {
     if (scene !== "portrait") return;
     setPortraitPhase("quote");
-    const timer = window.setTimeout(() => setPortraitPhase("assembling"), 3200);
+    const timer = window.setTimeout(() => setPortraitPhase("assembling"), 0);
     return () => window.clearTimeout(timer);
   }, [scene]);
 
@@ -485,7 +485,7 @@ export default function Home() {
                 <span className="orbit-moon">☾</span>
                 <Heart className="orbit-heart" size={28} />
               </div>
-              <h1>Hey Vaidehi.</h1>
+              <h1>A little surprise for you.</h1>
               <button className="primary start-button" onClick={() => { void music.start(); next(); }}>
                 Start <ArrowRight size={17} />
               </button>
@@ -531,9 +531,9 @@ export default function Home() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 1 }}
                     >
-                      <h3 className="vaidehi-name">Vaidehi ♡</h3>
+                      <p className="vaidehi-name">Many stars around, but none compare to my moon. ♡</p>
                       <button className="primary" onClick={next}>
-                        The sky has more to tell you <ArrowRight size={17} />
+                        Continue <ArrowRight size={17} />
                       </button>
 
                     </motion.div>
