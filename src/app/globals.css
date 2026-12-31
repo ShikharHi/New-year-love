@@ -148,3 +148,29 @@
 @keyframes nebulaMove{0%{transform:scale(1) translate(-2%,-1%)}100%{transform:scale(1.12) translate(3%,2%)}}
 @keyframes orbitSlow{from{transform:rotate(0deg) scaleY(.55)}to{transform:rotate(360deg) scaleY(.55)}}
 @media(max-width:540px){.opening-orbit{width:160px;height:160px}.orbit-moon{font-size:58px}.opening-scene h1{margin:10px 0 26px}.start-button{min-width:125px}.star-point{border-radius:50%}}
+
+
+/* Final pass: edge-to-edge portrait and deliberately quiet typography */
+.topbar{justify-content:flex-end;padding:14px 22px}
+.brand,.chapter-label,.progress,.made-with,.hint{display:none!important}
+.screen{padding:10px 0 18px}
+.portrait-scene{width:100%;max-width:none;min-height:calc(100svh - 100px);padding-left:0;padding-right:0}
+.portrait-build{width:100%;max-width:none;margin:0 auto;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.portrait-build>.ascii-canvas{display:block;width:min(100vw,900px);max-width:none;height:auto;min-height:0;margin:0 auto;filter:drop-shadow(0 0 16px #bca7ef55)}
+.portrait-frame,.portrait-aura,.portrait-caption{display:none!important}
+.portrait-finished{margin-top:-4px;text-align:center}
+.vaidehi-name{margin:8px 0 12px;font-size:clamp(20px,4vw,28px);letter-spacing:.12em}
+.opening-scene .kicker,.opening-scene .copy,.opening-scene .tiny{display:none}
+.opening-scene h1{margin:0 0 28px;font-size:clamp(2.6rem,10vw,5.5rem)}
+.opening-orbit{margin-bottom:28px}
+.moon-quote .kicker{display:none}
+.reasons-scene>.copy,.letter-scene>.copy{display:none}
+.reasons-scene h2,.letter-scene h2{margin:4px 0 14px}
+.controls{justify-content:center;padding:8px}
+@media(max-width:540px){
+ .topbar{padding:10px 12px}
+ .portrait-scene{min-height:calc(100svh - 80px)}
+ .portrait-build>.ascii-canvas{width:100vw}
+ .portrait-finished{margin-top:0}
+ .controls{padding:6px}
+}
