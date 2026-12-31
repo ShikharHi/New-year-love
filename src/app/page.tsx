@@ -50,8 +50,8 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      width = Math.max(280, Math.min(660, rect.width || 420));
-      height = width * 1.28;
+      width = Math.max(280, rect.width || window.innerWidth);
+      height = Math.max(500, window.innerHeight);
       dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
