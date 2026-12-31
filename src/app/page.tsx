@@ -31,6 +31,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
     let ready = false;
     let finished = false;
     let didComplete = false;
+    let lastFrameAt = 0;
     let particles: Array<{
       sx: number; sy: number; tx: number; ty: number;
       glyph: string; color: string; delay: number; duration: number; seed: number;
@@ -52,7 +53,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
       const rect = canvas.getBoundingClientRect();
       width = Math.max(280, rect.width || window.innerWidth);
       height = Math.max(500, window.innerHeight);
-      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.1);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.height = height + "px";
@@ -63,13 +64,22 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
       finished = false;
     };
 
+    const fontSizeForViewport = () => {
+      // Cap the character grid so mid-range phones are not asked to animate
+      // tens of thousands of particles at once.
+      const targetCells = width < 540 ? 4800 : 7200;
+      const baseSize = width < 540 ? 9.2 : 10.5;
+      const adaptiveSize = Math.sqrt((width * height) / (0.69 * targetCells));
+      return Math.max(baseSize, Math.min(16, adaptiveSize));
+    };
+
     const makeParticles = () => {
       if (!portraitCtx || !source.naturalWidth) return;
 
       // Match the real proportions of monospace glyph cells. A character is
       // roughly 0.6em wide, so the sample grid intentionally has more columns
       // than rows; this prevents the portrait from becoming sparse vertical bars.
-      const fontSize = width < 390 ? 6.1 : 7.2;
+      const fontSize = fontSizeForViewport();
       const font = fontSize + 'px "Courier New", monospace';
       ctx.font = font;
       const cellW = Math.max(3.2, ctx.measureText("M").width);
@@ -211,7 +221,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
     const cacheFinalPortrait = () => {
       if (!portraitCtx) return;
       portraitCtx.clearRect(0, 0, width, height);
-      portraitCtx.font = fontForWidth(width);
+      portraitCtx.font = fontSizeForViewport() + 'px "Courier New", monospace';
       portraitCtx.textAlign = "center";
       portraitCtx.textBaseline = "middle";
       for (const p of particles) {
@@ -223,10 +233,8 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
       finished = true;
     };
 
-    const fontForWidth = (w: number) => (w < 390 ? 6.1 : 7.2) + 'px "Courier New", monospace';
-
     const drawAmbientStars = (now: number) => {
-      for (let i = 0; i < 30; i++) {
+      for (let i = 0; i < 18; i++) {
         const angle = i * 2.399;
         const travel = (now * 0.008 + i * 37) % (Math.max(width, height) * 1.35);
         const x = (Math.cos(angle) * travel + width * 0.5 + width * 2) % width;
@@ -242,6 +250,11 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
 
     const draw = (now: number) => {
       if (disposed) return;
+      if (now - lastFrameAt < 33) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      lastFrameAt = now;
       ctx.clearRect(0, 0, width, height);
       const elapsed = (now - startedAt) / 1000;
 
@@ -283,8 +296,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
             ctx.shadowBlur = 0;
             ctx.fillText(p.glyph, x, y);
           } else {
-            ctx.shadowColor = "#fffaff";
-            ctx.shadowBlur = 5;
+            ctx.shadowBlur = 0;
             ctx.beginPath();
             ctx.arc(x, y, 0.55 + p.seed * 1.05, 0, Math.PI * 2);
             ctx.fill();
@@ -293,7 +305,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
         }
         ctx.shadowBlur = 0;
       } else {
-        for (let i = 0; i < 100; i++) {
+        for (let i = 0; i < 48; i++) {
           const x = (i * 83 + now * (0.025 + (i % 5) * 0.009)) % (width + 40) - 20;
           const y = (i * 47 + now * (0.035 + (i % 7) * 0.012)) % (height + 40) - 20;
           ctx.globalAlpha = 0.25 + 0.7 * (0.5 + 0.5 * Math.sin(now * 0.004 + i));
@@ -304,7 +316,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
         ctx.globalAlpha = 1;
       }
 
-      drawAmbientStars(now);
+      if (!ready || finished) drawAmbientStars(now);
       ctx.globalAlpha = 1;
       raf = requestAnimationFrame(draw);
     };
@@ -435,7 +447,7 @@ export default function Home() {
   useEffect(() => {
     if (scene !== "portrait") return;
     setPortraitPhase("quote");
-    const timer = window.setTimeout(() => setPortraitPhase("assembling"), 3000);
+    const timer = window.setTimeout(() => setPortraitPhase("assembling"), 4200);
     return () => window.clearTimeout(timer);
   }, [scene]);
 
@@ -453,7 +465,7 @@ export default function Home() {
   }, [scene]);
 
   return (
-    <main className="experience">
+    <main className={"experience" + (scene === "portrait" ? " portrait-experience" : "")}>
       <div className="sky" aria-hidden="true" />
       <div className="nebula" aria-hidden="true" />
       <div className="grain" aria-hidden="true" />
