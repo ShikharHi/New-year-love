@@ -4,28 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, Heart, Music2, Music4, RotateCcw, Sparkles, Star, Volume2, VolumeX } from "lucide-react";
 
-type Scene = "opening" | "portrait" | "memories" | "constellation" | "letter" | "wish" | "final";
-const scenes: Scene[] = ["opening", "portrait", "memories", "constellation", "letter", "wish", "final"];
-const memories = [
-  { eyebrow: "A PLACE TO KEEP A FIRST", title: "The beginning of something lovely", note: "Replace this with the story of how you first met, or the first moment that felt different.", symbol: "✧" },
-  { eyebrow: "A LITTLE MOMENT", title: "The memory that stayed", note: "Add a tiny moment only the two of you would understand. It doesn't have to be grand to matter.", symbol: "☾" },
-  { eyebrow: "SOMETHING I ADMIRE", title: "One of a thousand reasons", note: "A real detail about Vaidehi goes here — a habit, a laugh, a sentence, or something she does.", symbol: "♡" },
-];
+type Scene = "opening" | "portrait" | "constellation" | "letter" | "final";
+const scenes: Scene[] = ["opening", "portrait", "constellation", "letter", "final"];
 const reasons = [
   "The way your smile can make an ordinary moment feel brighter.",
   "The little details that make you unmistakably you.",
   "Your own way of seeing the world — something worth celebrating.",
   "Simply because you deserve to feel appreciated, exactly as you are.",
 ];
-const wishes = [
-  "A year full of little moments worth remembering.",
-  "More laughter, more courage, and beautiful surprises.",
-  "Every dream you're quietly working towards coming closer.",
-  "A little more magic in the ordinary days.",
-];
 const transition = { initial: { opacity: 0, y: 18, scale: 0.985 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, y: -14, scale: 0.99 } };
 
-function AsciiPortrait() {
+function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -41,6 +30,7 @@ function AsciiPortrait() {
     let dpr = 1;
     let ready = false;
     let finished = false;
+    let didComplete = false;
     let particles: Array<{
       sx: number; sy: number; tx: number; ty: number;
       glyph: string; color: string; delay: number; duration: number; seed: number;
@@ -255,7 +245,10 @@ function AsciiPortrait() {
       ctx.clearRect(0, 0, width, height);
       const elapsed = (now - startedAt) / 1000;
 
-      if (ready && !finished && elapsed >= 5.95) cacheFinalPortrait();
+      if (ready && !finished && elapsed >= 5.95) {
+        cacheFinalPortrait();
+        if (!didComplete) { didComplete = true; onComplete(); }
+      }
 
       if (finished) {
         ctx.drawImage(portraitLayer, 0, 0, width, height);
@@ -397,88 +390,281 @@ function useAmbientMusic() {
 
 export default function Home() {
   const [scene, setScene] = useState<Scene>("opening");
-  const [memory, setMemory] = useState(0);
+  const [portraitPhase, setPortraitPhase] = useState<"quote" | "assembling" | "complete">("quote");
   const [revealed, setRevealed] = useState<number[]>([]);
   const [letterOpen, setLetterOpen] = useState(false);
-  const [wish, setWish] = useState<number | null>(null);
   const [fireworks, setFireworks] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
   const music = useAmbientMusic();
+
   const sceneIndex = scenes.indexOf(scene);
   const progress = sceneIndex / (scenes.length - 1);
   const next = () => setScene(scenes[Math.min(sceneIndex + 1, scenes.length - 1)]);
   const back = () => setScene(scenes[Math.max(sceneIndex - 1, 0)]);
-  const reset = () => { setScene("opening"); setMemory(0); setRevealed([]); setLetterOpen(false); setWish(null); setFireworks(false); };
-  useEffect(() => { if (scene === "final") { setFireworks(true); const timer = window.setTimeout(() => setFireworks(false), 9000); return () => window.clearTimeout(timer); } }, [scene]);
-  const constellation = useMemo(() => Array.from({ length: 32 }, (_, i) => ({ left: `${8 + ((i * 37) % 84)}%`, top: `${9 + ((i * 53) % 78)}%`, delay: `${(i % 9) * 0.23}s` })), []);
+  const reset = () => {
+    setScene("opening");
+    setPortraitPhase("quote");
+    setRevealed([]);
+    setLetterOpen(false);
+    setFireworks(false);
+    setCountdown(null);
+  };
+  const finishPortrait = useCallback(() => setPortraitPhase("complete"), []);
+
+  const stars = useMemo(
+    () => Array.from({ length: 86 }, (_, i) => ({
+      left: ((i * 47 + 9) % 100) + "%",
+      top: ((i * 71 + 7) % 100) + "%",
+      delay: ((i % 13) * -0.31) + "s",
+      size: i % 9 === 0 ? "large" : i % 4 === 0 ? "medium" : "small",
+    })),
+    []
+  );
+  const constellation = useMemo(
+    () => Array.from({ length: 42 }, (_, i) => ({
+      left: (6 + ((i * 37) % 88)) + "%",
+      top: (7 + ((i * 53) % 84)) + "%",
+      delay: ((i % 9) * 0.23) + "s",
+    })),
+    []
+  );
+
+  useEffect(() => {
+    if (scene !== "portrait") return;
+    setPortraitPhase("quote");
+    const timer = window.setTimeout(() => setPortraitPhase("assembling"), 3200);
+    return () => window.clearTimeout(timer);
+  }, [scene]);
+
+  useEffect(() => {
+    if (scene !== "final") return;
+    setCountdown(3);
+    setFireworks(false);
+    const timers = [
+      window.setTimeout(() => setCountdown(2), 900),
+      window.setTimeout(() => setCountdown(1), 1800),
+      window.setTimeout(() => { setCountdown(0); setFireworks(true); }, 2700),
+      window.setTimeout(() => setFireworks(false), 13200),
+    ];
+    return () => timers.forEach(window.clearTimeout);
+  }, [scene]);
+
   return (
     <main className="experience">
-      <div className="sky" aria-hidden="true" /><div className="nebula" aria-hidden="true" /><div className="grain" aria-hidden="true" />
+      <div className="sky" aria-hidden="true" />
+      <div className="nebula" aria-hidden="true" />
+      <div className="grain" aria-hidden="true" />
       <header className="topbar">
         <span className="brand"><Sparkles size={15} /> A LITTLE UNIVERSE FOR VAIDEHI</span>
-        <span className="chapter-label">{sceneIndex === 0 ? "A NEW YEAR SURPRISE" : `CHAPTER ${sceneIndex} OF 6`}</span>
-        <button className="music-toggle" onClick={music.toggle} aria-label={music.playing ? "Mute ambient music" : "Play ambient music"}>{music.playing ? <Volume2 size={15} /> : <VolumeX size={15} />}<span>{music.playing ? "SOUND ON" : "SOUND OFF"}</span></button>
+        <span className="chapter-label">{sceneIndex === 0 ? "A NEW YEAR SURPRISE" : "CHAPTER " + sceneIndex + " OF 4"}</span>
+        <button className="music-toggle" onClick={music.toggle} aria-label={music.playing ? "Mute ambient music" : "Play ambient music"}>
+          {music.playing ? <Volume2 size={15} /> : <VolumeX size={15} />}
+          <span>{music.playing ? "SOUND ON" : "SOUND OFF"}</span>
+        </button>
       </header>
-      <div className="progress"><span style={{ width: `${progress * 100}%` }} /></div>
+      <div className="progress"><span style={{ width: (progress * 100) + "%" }} /></div>
+
       <AnimatePresence mode="wait">
-        <motion.section key={scene} className="screen" variants={transition} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.55, ease: "easeInOut" }}>
-          {scene === "opening" && <div className="center opening-scene">
-            <div className="opening-orbit"><span className="orbit-ring ring-one" /><span className="orbit-ring ring-two" /><span className="orbit-star">✦</span><Heart className="orbit-heart" size={28} /></div>
-            <p className="kicker">DECEMBER 31, 2026 · MADE JUST FOR YOU</p>
-            <h1>Somewhere in this universe,<br /><em>there is you.</em></h1>
-            <p className="copy">And tonight, I wanted to make a little universe just for you, Vaidehi.</p>
-            <button className="primary" onClick={() => { void music.start(); next(); }}>Open your surprise <ArrowRight size={17} /></button>
-            <p className="tiny">A little something for the girl who makes the stars feel closer ♡</p>
-          </div>}
-          {scene === "portrait" && <div className="center portrait-scene">
-            <p className="kicker">A UNIVERSE, JUST FOR ONE PERSON</p>
-            <h2>Every star found<br /><em>its place in you.</em></h2>
-            <p className="copy">Watch the little lights gather. They have someone special to spell out.</p>
-            <div className="portrait-frame"><div className="portrait-aura" /><AsciiPortrait /><span className="portrait-caption">A PORTRAIT WRITTEN IN LIGHT</span></div>
-            <h3 className="vaidehi-name">V A I D E H I</h3>
-            <p className="portrait-quote">“In a universe full of stars, you are my favourite.”</p>
-            <button className="primary" onClick={next}>There's more for you <ArrowRight size={17} /></button>
-            <p className="tiny">A living portrait, written in light. Demo photo only — replace with Vaidehi's photo before sharing.</p>
-          </div>}
-          {scene === "memories" && <div className="center">
-            <p className="kicker">CHAPTER ONE · LITTLE TIME CAPSULE</p><h2>Little things can become<br /><em>the biggest memories.</em></h2>
-            <p className="copy">Three little spaces, waiting for moments that belong to your story.</p>
-            <div className="memory-stage">
-              <div className="memory-art"><span>{memories[memory].symbol}</span><small>MEMORY NO. 0{memory + 1}</small><div className="memory-stars">✦　·　✧　·　✦</div></div>
-              <p className="kicker">{memories[memory].eyebrow}</p><h3>{memories[memory].title}</h3><p className="memory-note">{memories[memory].note}</p>
-              <div className="memory-nav"><button onClick={() => setMemory((memory + memories.length - 1) % memories.length)} aria-label="Previous memory"><ArrowLeft size={16} /></button><span>{memory + 1} / {memories.length}</span><button onClick={() => setMemory((memory + 1) % memories.length)} aria-label="Next memory"><ArrowRight size={16} /></button></div>
+        <motion.section
+          key={scene}
+          className="screen"
+          variants={transition}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          transition={{ duration: 0.65, ease: "easeInOut" }}
+        >
+          {scene === "opening" && (
+            <div className="center opening-scene">
+              <div className="opening-orbit">
+                <span className="orbit-ring ring-one" />
+                <span className="orbit-ring ring-two" />
+                <span className="orbit-star">✦</span>
+                <Heart className="orbit-heart" size={28} />
+              </div>
+              <p className="kicker">A LITTLE SURPRISE · MADE JUST FOR YOU</p>
+              <h1>Hey Vaidehi,<br /><em>this is for you.</em></h1>
+              <p className="copy">I made a tiny universe. Take a breath, look up, and let me show you something.</p>
+              <button className="primary" onClick={() => { void music.start(); next(); }}>
+                Open your surprise <ArrowRight size={17} />
+              </button>
+              <p className="tiny">A little something for the girl who makes my world brighter ♡</p>
             </div>
-            <button className="primary" onClick={next}>Follow the stars <ArrowRight size={17} /></button>
-          </div>}
-          {scene === "constellation" && <div className="center">
-            <p className="kicker">CHAPTER TWO · A CONSTELLATION OF LITTLE THINGS</p><h2>Tap each star.<br /><em>Let it tell you something.</em></h2><p className="copy">Four little reminders, scattered across your sky.</p>
-            <div className="constellation-map">{constellation.map((p, i) => <i key={i} style={{ left: p.left, top: p.top, animationDelay: p.delay }} />)}
-              {reasons.map((reason, i) => <button key={i} className={`star-point point-${i} ${revealed.includes(i) ? "lit" : ""}`} onClick={() => setRevealed(current => current.includes(i) ? current : [...current, i])}><Star size={25} fill={revealed.includes(i) ? "currentColor" : "none"} /><span>{revealed.includes(i) ? reason : "tap to discover"}</span></button>)}
+          )}
+
+          {scene === "portrait" && (
+            <div className="center portrait-scene moon-scene">
+              <div className="moon-starfield" aria-hidden="true">
+                {stars.map((star, i) => (
+                  <i key={i} className={"moon-star " + star.size} style={{ left: star.left, top: star.top, animationDelay: star.delay }} />
+                ))}
+                <span className="shooting-star shooting-one" />
+                <span className="shooting-star shooting-two" />
+                <span className="moon-glow" />
+              </div>
+              {portraitPhase === "quote" && (
+                <motion.div
+                  className="moon-quote"
+                  initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -24, scale: 0.96, filter: "blur(8px)" }}
+                  transition={{ duration: 1.15, ease: "easeOut" }}
+                >
+                  <p className="kicker">LOOK UP, VAIDEHI</p>
+                  <h2>There are lots of stars in the sky…</h2>
+                  <p className="moon-line">but none of them compare to <em>my moon.</em></p>
+                  <div className="quote-moon">☾</div>
+                </motion.div>
+              )}
+              {portraitPhase !== "quote" && (
+                <motion.div
+                  className="portrait-build"
+                  key="portrait-build"
+                  initial={{ opacity: 0, scale: 0.94, filter: "blur(10px)" }}
+                  animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                  transition={{ duration: 1.1 }}
+                >
+                  <p className="kicker">AND THERE SHE IS…</p>
+                  <h2 className="portrait-heading">My favourite light in the universe.</h2>
+                  <div className="portrait-frame">
+                    <div className="portrait-aura" />
+                    <AsciiPortrait onComplete={finishPortrait} />
+                    <span className="portrait-caption">A PORTRAIT WRITTEN IN LIGHT</span>
+                  </div>
+                  {portraitPhase === "complete" && (
+                    <motion.div
+                      className="portrait-finished"
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 1 }}
+                    >
+                      <h3 className="vaidehi-name">MY MOON · VAIDEHI</h3>
+                      <p className="portrait-quote">“The whole sky can sparkle, but you will always be my brightest light.”</p>
+                      <button className="primary" onClick={next}>
+                        The sky has more to tell you <ArrowRight size={17} />
+                      </button>
+                      <p className="tiny">Demo portrait for now — replace with Vaidehi's photo before sharing.</p>
+                    </motion.div>
+                  )}
+                </motion.div>
+              )}
             </div>
-            <p className="tiny">{revealed.length} of 4 stars discovered</p><button className="primary" disabled={revealed.length < 4} onClick={next}>A letter for you <ArrowRight size={17} /></button>
-          </div>}
-          {scene === "letter" && <div className="center letter-scene">
-            <p className="kicker">CHAPTER THREE · SOMETHING FROM MY HEART</p><h2>A little letter,<br /><em>from me to you.</em></h2>
-            <button className={`envelope ${letterOpen ? "open" : ""}`} onClick={() => setLetterOpen(value => !value)} aria-label="Open the letter"><span className="envelope-flap" /><span className="letter-paper"><Heart size={19} fill="currentColor" /><b>{letterOpen ? "For Vaidehi" : "A letter, sealed with love"}</b></span><span className="seal">♡</span></button>
-            {letterOpen && <motion.article className="letter-text" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-              <p>Dear Vaidehi,</p><p>I wanted to end this year by making you something small, but full of thought. Not because a website can say everything, but because sometimes the little things are a lovely way to say: you matter to me.</p><p>I hope the year ahead brings you reasons to smile, the courage to chase what makes you happy, and moments that remind you how wonderful you are. Keep being your own kind of magic.</p><p>And maybe, when you look back on this little corner of the internet, you'll remember that someone was thinking of you and hoping your year would be beautiful.</p><p className="signature">Happy New Year, Vaidehi. ♡</p>
-            </motion.article>}
-            <button className="primary" disabled={!letterOpen} onClick={next}>Make a wish for 2027 <Sparkles size={17} /></button>
-          </div>}
-          {scene === "wish" && <div className="center">
-            <p className="kicker">CHAPTER FOUR · A FRESH BEGINNING</p><h2>Choose a wish<br /><em>for the year ahead.</em></h2><p className="copy">Pick the one you'd most like the universe to send your way.</p>
-            <div className="wish-list">{wishes.map((item, i) => <button className={wish === i ? "selected" : ""} key={item} onClick={() => setWish(i)}><span>0{i + 1}</span>{item}<Heart size={16} /></button>)}</div>
-            <button className="primary" disabled={wish === null} onClick={next}>Send this wish to the stars <Sparkles size={17} /></button>
-          </div>}
-          {scene === "final" && <div className="center finale">
-            <div className="firework-field" aria-hidden="true">{fireworks && Array.from({ length: 9 }, (_, i) => <i key={i} style={{ left: `${8 + (i * 31) % 84}%`, top: `${8 + (i * 19) % 64}%`, animationDelay: `${i * 0.28}s` }} />)}</div>
-            <div className="final-sparkles">✦　✧　✷　♡　✧　✦</div><p className="kicker">THE NEXT CHAPTER STARTS NOW</p><h1>Happy New Year,<br /><em>Vaidehi.</em></h1>
-            <div className="final-heart"><Heart fill="currentColor" /></div><p className="copy">May 2027 be kind to you. May it surprise you in the loveliest ways, bring your dreams a little closer, and give you a thousand reasons to smile.</p>
-            <p className="final-wish">{wish === null ? "Here's to a beautiful year." : wishes[wish]}</p><p className="final-line">You deserve all the magic. ♡</p>
-            <button className="secondary" onClick={reset}><RotateCcw size={16} /> Experience it again</button>
-          </div>}
+          )}
+
+          {scene === "constellation" && (
+            <div className="center reasons-scene">
+              <p className="kicker">A SKY FULL OF LITTLE REMINDERS</p>
+              <h2>Some reasons<br /><em>you are my favourite.</em></h2>
+              <p className="copy">Find the glowing stars. Each one is holding a little message for you.</p>
+              <div className="constellation-map reasons-map">
+                {constellation.map((p, i) => (
+                  <i key={i} style={{ left: p.left, top: p.top, animationDelay: p.delay }} />
+                ))}
+                <svg className="constellation-lines" viewBox="0 0 560 300" aria-hidden="true">
+                  <path d="M115 78 L280 44 L445 78 L405 220 L280 258 L155 220 Z" />
+                  <path d="M115 78 L280 258 L445 78 M280 44 L280 258" />
+                </svg>
+                {reasons.map((reason, i) => (
+                  <button
+                    key={i}
+                    className={"star-point point-" + i + (revealed.includes(i) ? " lit" : "")}
+                    onClick={() => setRevealed(current => current.includes(i) ? current : [...current, i])}
+                    aria-label={revealed.includes(i) ? reason : "Reveal reason " + (i + 1)}
+                  >
+                    <Star size={25} fill={revealed.includes(i) ? "currentColor" : "none"} />
+                    <span>{revealed.includes(i) ? reason : "tap to discover"}</span>
+                  </button>
+                ))}
+                <div className={"constellation-heart " + (revealed.length === reasons.length ? "formed" : "")}>♡</div>
+              </div>
+              <p className="tiny">{revealed.length} of {reasons.length} stars discovered</p>
+              <button className="primary" disabled={revealed.length < reasons.length} onClick={next}>
+                One last thing for you <Heart size={16} />
+              </button>
+            </div>
+          )}
+
+          {scene === "letter" && (
+            <div className="center letter-scene">
+              <p className="kicker">A LITTLE SOMETHING FROM MY HEART</p>
+              <h2>A letter,<br /><em>just for you.</em></h2>
+              <p className="copy">There are things that deserve more than a passing message.</p>
+              <button className={"envelope " + (letterOpen ? "open" : "")} onClick={() => setLetterOpen(value => !value)} aria-label="Open the letter">
+                <span className="envelope-flap" />
+                <span className="letter-paper"><Heart size={19} fill="currentColor" /><b>{letterOpen ? "For Vaidehi" : "A letter, sealed with love"}</b></span>
+                <span className="seal">♡</span>
+              </button>
+              <AnimatePresence>
+                {letterOpen && (
+                  <motion.article
+                    className="letter-text"
+                    initial={{ opacity: 0, y: 22, height: 0 }}
+                    animate={{ opacity: 1, y: 0, height: "auto" }}
+                    exit={{ opacity: 0, y: 10, height: 0 }}
+                    transition={{ duration: 0.8 }}
+                  >
+                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.25 }}>Dear Vaidehi,</motion.p>
+                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }}>There are a million stars in the sky, but somehow my eyes always search for the moon. And in my little universe, that moon is you.</motion.p>
+                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.45 }}>I hope you never forget how special you are. I hope you keep smiling, keep dreaming, and keep becoming everything you want to be. You deserve days that feel soft, bright, and full of magic.</motion.p>
+                    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.1 }}>Thank you for being you. This little universe is just one small way of reminding you that you matter.</motion.p>
+                    <motion.p className="signature" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 2.7 }}>With lots of love, always. ♡</motion.p>
+                  </motion.article>
+                )}
+              </AnimatePresence>
+              <button className="primary" disabled={!letterOpen} onClick={next}>
+                Let's welcome 2027 <Sparkles size={17} />
+              </button>
+            </div>
+          )}
+
+          {scene === "final" && (
+            <div className="center finale">
+              <div className="firework-field" aria-hidden="true">
+                {fireworks && Array.from({ length: 12 }, (_, i) => (
+                  <i key={i} style={{ left: (6 + (i * 31) % 88) + "%", top: (6 + (i * 19) % 70) + "%", animationDelay: (i * 0.2) + "s" }} />
+                ))}
+              </div>
+              {countdown !== null && countdown > 0 ? (
+                <motion.div
+                  key={countdown}
+                  className="new-year-count"
+                  initial={{ opacity: 0, scale: 1.8, filter: "blur(12px)" }}
+                  animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+                  exit={{ opacity: 0, scale: 0.5 }}
+                  transition={{ duration: 0.75 }}
+                >
+                  <p className="kicker">A NEW CHAPTER IS ALMOST HERE</p>
+                  <span>{countdown}</span>
+                </motion.div>
+              ) : (
+                <motion.div
+                  className="new-year-reveal"
+                  initial={{ opacity: 0, y: 28, scale: 0.94 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 1.2, ease: "easeOut" }}
+                >
+                  <div className="final-sparkles">✦　✧　✷　♡　✧　✦</div>
+                  <p className="kicker">A BRAND NEW CHAPTER</p>
+                  <h1>Happy New Year,<br /><em>Vaidehi.</em></h1>
+                  <div className="year-glow">2027</div>
+                  <div className="final-heart"><Heart fill="currentColor" /></div>
+                  <p className="copy">May this year bring you beautiful surprises, the courage to chase every dream, endless reasons to smile, and a little magic in every ordinary day.</p>
+                  <p className="final-line">Lots of stars in the sky, but only one moon in my world. ♡</p>
+                  <button className="secondary" onClick={reset}><RotateCcw size={16} /> Experience it again</button>
+                </motion.div>
+              )}
+            </div>
+          )}
         </motion.section>
       </AnimatePresence>
-      <footer className="controls">{scene !== "opening" ? <button className="back" onClick={back}><ArrowLeft size={16} /> Back</button> : <span className="footer-mark">✧</span>}<span className="made-with">made with a little extra love <Heart size={12} fill="currentColor" /></span><span className="hint">take your time</span></footer>
+
+      <footer className="controls">
+        {scene !== "opening" && scene !== "final" ? (
+          <button className="back" onClick={back}><ArrowLeft size={16} /> Back</button>
+        ) : <span className="footer-mark">✧</span>}
+        <span className="made-with">made with a little extra love <Heart size={12} fill="currentColor" /></span>
+        <span className="hint">take your time</span>
+      </footer>
     </main>
   );
 }
