@@ -37,7 +37,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
     }> = [];
 
     const ramp = ".,:;irsXA253hMHGS#9B&@";
-    const starGlyphs = ["✦", "✧", "⋆", "✶", "·", "*"];
+    const starGlyphs = ["·", "•", "·", "✧"];
     const source = new Image();
     source.crossOrigin = "anonymous";
     source.decoding = "async";
@@ -285,7 +285,7 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
           } else {
             ctx.shadowColor = "#fffaff";
             ctx.shadowBlur = 5;
-            ctx.fillText(star, x, y);
+            ctx.beginPath();\n            ctx.arc(x, y, 0.55 + p.seed * 1.05, 0, Math.PI * 2);\n            ctx.fill();\n            if (p.seed > 0.72) { ctx.globalAlpha *= 0.35; ctx.fillText(star, x + 2, y - 2); }
           }
         }
         ctx.shadowBlur = 0;
@@ -479,7 +479,7 @@ export default function Home() {
               <div className="opening-orbit">
                 <span className="orbit-ring ring-one" />
                 <span className="orbit-ring ring-two" />
-                <span className="orbit-star">✦</span>
+                <span className="orbit-moon">☾</span>
                 <Heart className="orbit-heart" size={28} />
               </div>
               <p className="kicker">A LITTLE SURPRISE · MADE JUST FOR YOU</p>
