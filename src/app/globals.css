@@ -217,3 +217,70 @@
  .experience:has(.portrait-scene) .moon-quote h2{font-size:clamp(1.8rem,7vw,2.8rem)}
  .experience:has(.portrait-scene) .portrait-build>.ascii-canvas{width:100vw!important;height:100svh!important}
 }
+
+
+/* Mobile-first portrait chapter: no header, no sound control, no footer. */
+.experience.portrait-experience{
+  position:fixed!important;inset:0!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+}
+.experience.portrait-experience>.topbar,
+.experience.portrait-experience>.progress,
+.experience.portrait-experience>.controls{display:none!important}
+.experience.portrait-experience>.screen{
+  position:absolute!important;inset:0!important;display:block!important;flex:none!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+}
+.experience.portrait-experience .portrait-scene.moon-scene{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;
+}
+.experience.portrait-experience .moon-starfield{
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+  z-index:1!important;overflow:hidden!important;
+}
+.experience.portrait-experience .moon-quote{
+  display:flex!important;position:absolute!important;z-index:5!important;inset:0!important;
+  align-items:center!important;justify-content:center!important;
+  width:100%!important;max-width:none!important;margin:0!important;padding:24px!important;
+  text-align:center!important;pointer-events:none!important;
+}
+.experience.portrait-experience .moon-quote h2{
+  max-width:900px;margin:0;font-size:clamp(2rem,7vw,4.5rem);
+  line-height:1.3;text-shadow:0 3px 35px #03030c;
+}
+.experience.portrait-experience .portrait-build{
+  position:absolute!important;z-index:2!important;inset:0!important;
+  display:block!important;width:100vw!important;height:100dvh!important;
+  max-width:none!important;margin:0!important;padding:0!important;
+}
+.experience.portrait-experience .portrait-build>.ascii-canvas{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  max-width:none!important;margin:0!important;object-fit:fill!important;
+}
+.experience.portrait-experience .portrait-finished{
+  position:absolute!important;z-index:8!important;left:0!important;right:0!important;
+  bottom:max(18px,env(safe-area-inset-bottom))!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;
+  gap:10px!important;margin:0!important;padding:16px 16px 8px!important;
+  text-align:center!important;pointer-events:auto!important;
+  background:linear-gradient(180deg,transparent 0%,#03040dcc 38%,#03040df2 100%)!important;
+}
+.experience.portrait-experience .portrait-finished .vaidehi-name{
+  margin:0!important;padding:0!important;font-size:clamp(20px,5vw,29px)!important;
+  line-height:1.35!important;letter-spacing:.08em!important;
+}
+.experience.portrait-experience .portrait-finished .primary{
+  position:relative;z-index:9;margin:0 auto!important;min-height:46px;
+  padding:12px 24px;touch-action:manipulation;
+}
+@media(max-width:540px){
+  .experience.portrait-experience .moon-quote{padding:22px!important}
+  .experience.portrait-experience .moon-quote h2{font-size:clamp(1.85rem,7.2vw,2.7rem)}
+  .experience.portrait-experience .portrait-finished{bottom:max(12px,env(safe-area-inset-bottom))!important}
+  .experience.portrait-experience .portrait-finished .primary{min-height:48px}
+}
