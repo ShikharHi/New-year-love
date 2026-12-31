@@ -194,3 +194,26 @@
  .portrait-finished{bottom: max(4vh,22px);padding:20px 16px 0}
  .portrait-finished .vaidehi-name{font-size:clamp(18px,5vw,24px)}
 }
+
+
+/* The portrait chapter owns the entire viewport — no page column, header, or footer. */
+.experience:has(.portrait-scene){position:fixed!important;inset:0;width:100vw;height:100svh;min-height:100svh;overflow:hidden}
+.experience:has(.portrait-scene)>.topbar,
+.experience:has(.portrait-scene)>.progress,
+.experience:has(.portrait-scene)>.controls{display:none!important}
+.experience:has(.portrait-scene)>.screen{position:absolute;inset:0;display:block;flex:none;width:100vw;height:100svh;min-height:100svh;padding:0!important;margin:0;overflow:hidden!important}
+.experience:has(.portrait-scene) .portrait-scene{position:absolute;inset:0;display:block;width:100vw;height:100svh;min-height:100svh;max-width:none;margin:0;padding:0;overflow:hidden}
+.experience:has(.portrait-scene) .moon-starfield{position:absolute;inset:0;z-index:1;width:100%;height:100%;overflow:hidden}
+.experience:has(.portrait-scene) .moon-star{opacity:.8}
+.experience:has(.portrait-scene) .moon-glow{z-index:0}
+.experience:has(.portrait-scene) .moon-quote{position:absolute;z-index:3;inset:0;display:flex;align-items:center;justify-content:center;width:100%;max-width:none;margin:0;padding:28px;text-align:center;pointer-events:none}
+.experience:has(.portrait-scene) .moon-quote h2{max-width:900px;margin:0;font-size:clamp(2rem,6vw,4.5rem);line-height:1.35;text-shadow:0 3px 35px #03030c}
+.experience:has(.portrait-scene) .portrait-build{position:absolute!important;z-index:2;inset:0;width:100vw!important;height:100svh!important;max-width:none!important;margin:0!important;padding:0!important}
+.experience:has(.portrait-scene) .portrait-build>.ascii-canvas{position:absolute;inset:0;display:block;width:100vw!important;height:100svh!important;min-height:100svh!important;max-width:none;margin:0;object-fit:fill}
+.experience:has(.portrait-scene) .portrait-finished{position:absolute;z-index:4;left:0;right:0;bottom:4vh;margin:0!important;padding:18px 16px 0;text-align:center;background:linear-gradient(180deg,transparent,#03040dcc 40%,#03040df2)}
+.experience:has(.portrait-scene) .portrait-finished .vaidehi-name{max-width:90vw;margin:0 auto 12px;font-size:clamp(20px,4vw,30px);letter-spacing:.12em}
+@media(max-width:540px){
+ .experience:has(.portrait-scene) .moon-quote{padding:24px}
+ .experience:has(.portrait-scene) .moon-quote h2{font-size:clamp(1.8rem,7vw,2.8rem)}
+ .experience:has(.portrait-scene) .portrait-build>.ascii-canvas{width:100vw!important;height:100svh!important}
+}
