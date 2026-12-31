@@ -485,13 +485,10 @@ export default function Home() {
                 <span className="orbit-moon">☾</span>
                 <Heart className="orbit-heart" size={28} />
               </div>
-              <p className="kicker">A LITTLE SURPRISE · MADE JUST FOR YOU</p>
-              <h1>Hey Vaidehi,<br /><em>this is for you.</em></h1>
-              <p className="copy">I made a tiny universe. Take a breath, look up, and let me show you something.</p>
-              <button className="primary" onClick={() => { void music.start(); next(); }}>
-                Open your surprise <ArrowRight size={17} />
+              <h1>Hey Vaidehi.</h1>
+              <button className="primary start-button" onClick={() => { void music.start(); next(); }}>
+                Start <ArrowRight size={17} />
               </button>
-              <p className="tiny">A little something for the girl who makes my world brighter ♡</p>
             </div>
           )}
 
@@ -513,9 +510,8 @@ export default function Home() {
                   exit={{ opacity: 0, y: -24, scale: 0.96, filter: "blur(8px)" }}
                   transition={{ duration: 1.15, ease: "easeOut" }}
                 >
-                  <p className="kicker">LOOK UP, VAIDEHI</p>
-                  <h2>There are lots of stars in the sky…</h2>
-                  <p className="moon-line">but none of them compare to <em>my moon.</em></p>
+                  <h2>Lots of stars.<br />One moon.</h2>
+                  <p className="moon-line"><em>You.</em></p>
                   <div className="quote-moon">☾</div>
                 </motion.div>
               )}
@@ -527,13 +523,7 @@ export default function Home() {
                   animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
                   transition={{ duration: 1.1 }}
                 >
-                  <p className="kicker">AND THERE SHE IS…</p>
-                  <h2 className="portrait-heading">My favourite light in the universe.</h2>
-                  <div className="portrait-frame">
-                    <div className="portrait-aura" />
-                    <AsciiPortrait onComplete={finishPortrait} />
-                    <span className="portrait-caption">A PORTRAIT WRITTEN IN LIGHT</span>
-                  </div>
+                  <AsciiPortrait onComplete={finishPortrait} />
                   {portraitPhase === "complete" && (
                     <motion.div
                       className="portrait-finished"
@@ -541,12 +531,11 @@ export default function Home() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 1 }}
                     >
-                      <h3 className="vaidehi-name">MY MOON · VAIDEHI</h3>
-                      <p className="portrait-quote">“The whole sky can sparkle, but you will always be my brightest light.”</p>
+                      <h3 className="vaidehi-name">Vaidehi ♡</h3>
                       <button className="primary" onClick={next}>
                         The sky has more to tell you <ArrowRight size={17} />
                       </button>
-                      <p className="tiny">Demo portrait for now — replace with Vaidehi's photo before sharing.</p>
+
                     </motion.div>
                   )}
                 </motion.div>
@@ -556,9 +545,7 @@ export default function Home() {
 
           {scene === "constellation" && (
             <div className="center reasons-scene">
-              <p className="kicker">A SKY FULL OF LITTLE REMINDERS</p>
-              <h2>Some reasons<br /><em>you are my favourite.</em></h2>
-              <p className="copy">Find the glowing stars. Each one is holding a little message for you.</p>
+              <h2><em>My favourite stars.</em></h2>
               <div className="constellation-map reasons-map">
                 {constellation.map((p, i) => (
                   <i key={i} style={{ left: p.left, top: p.top, animationDelay: p.delay }} />
@@ -580,7 +567,7 @@ export default function Home() {
                 ))}
                 <div className={"constellation-heart " + (revealed.length === reasons.length ? "formed" : "")}>♡</div>
               </div>
-              <p className="tiny">{revealed.length} of {reasons.length} stars discovered</p>
+
               <button className="primary" disabled={revealed.length < reasons.length} onClick={next}>
                 One last thing for you <Heart size={16} />
               </button>
@@ -589,9 +576,7 @@ export default function Home() {
 
           {scene === "letter" && (
             <div className="center letter-scene">
-              <p className="kicker">A LITTLE SOMETHING FROM MY HEART</p>
-              <h2>A letter,<br /><em>just for you.</em></h2>
-              <p className="copy">There are things that deserve more than a passing message.</p>
+              <h2><em>For you.</em></h2>
               <button className={"envelope " + (letterOpen ? "open" : "")} onClick={() => setLetterOpen(value => !value)} aria-label="Open the letter">
                 <span className="envelope-flap" />
                 <span className="letter-paper"><Heart size={19} fill="currentColor" /><b>{letterOpen ? "For Vaidehi" : "A letter, sealed with love"}</b></span>
@@ -665,8 +650,8 @@ export default function Home() {
         {scene !== "opening" && scene !== "final" ? (
           <button className="back" onClick={back}><ArrowLeft size={16} /> Back</button>
         ) : <span className="footer-mark">✧</span>}
-        <span className="made-with">made with a little extra love <Heart size={12} fill="currentColor" /></span>
-        <span className="hint">take your time</span>
+        <span className="made-with">♡</span>
+        <span className="hint" />
       </footer>
     </main>
   );
