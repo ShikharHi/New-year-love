@@ -89,3 +89,62 @@
 @media(prefers-reduced-motion:reduce){
   .moon-star,.shooting-star,.quote-moon,.constellation-heart,.year-glow{animation:none!important}
 }
+
+
+/* Immersive deep-space styling: no boxed story cards */
+.experience{
+  background:#03040d;
+  background-image:
+    radial-gradient(ellipse at 50% 110%,#27103d 0%,transparent 52%),
+    radial-gradient(ellipse at 14% 22%,#122d58 0%,transparent 38%),
+    radial-gradient(ellipse at 84% 32%,#35143f 0%,transparent 36%),
+    radial-gradient(ellipse at 55% 55%,#10142c 0%,transparent 55%),
+    linear-gradient(180deg,#02030a,#080819 58%,#03040c);
+}
+.sky{
+  opacity:.92;
+  background-image:
+    radial-gradient(1px 1px at 4% 12%,#fff 99%,transparent),
+    radial-gradient(1px 1px at 18% 64%,#d8e5ff 99%,transparent),
+    radial-gradient(2px 2px at 34% 28%,#fff 99%,transparent),
+    radial-gradient(1px 1px at 51% 82%,#fff 99%,transparent),
+    radial-gradient(2px 2px at 69% 16%,#e7d7ff 99%,transparent),
+    radial-gradient(1px 1px at 83% 57%,#fff 99%,transparent),
+    radial-gradient(1px 1px at 96% 35%,#d7dfff 99%,transparent);
+  background-size:240px 220px,310px 270px,390px 340px,270px 240px,420px 350px,300px 290px,370px 330px;
+  animation:starDrift 90s linear infinite;
+}
+.nebula{
+  opacity:.88;
+  background:
+    radial-gradient(ellipse at 15% 35%,#244b9b44 0%,transparent 42%),
+    radial-gradient(ellipse at 75% 22%,#853b9644 0%,transparent 38%),
+    radial-gradient(ellipse at 58% 78%,#472a8a40 0%,transparent 46%),
+    radial-gradient(ellipse at 35% 65%,#135d7840 0%,transparent 32%);
+  filter:blur(40px);
+  animation:nebulaMove 28s ease-in-out infinite alternate;
+}
+.grain{background:radial-gradient(ellipse at center,transparent 15%,#02030b55 72%,#010208bb 100%)}
+.screen{padding:20px 18px 26px}
+.center h1,.center h2{text-shadow:0 4px 32px #07020caa}
+.primary{box-shadow:0 0 28px #e9bfe822}
+.opening-scene .kicker{margin-bottom:12px}
+.opening-scene h1{font-size:clamp(2.5rem,9vw,5.3rem);margin:12px 0 30px}
+.start-button{min-width:138px;padding:14px 26px;font-size:14px;letter-spacing:.03em}
+.opening-orbit{width:190px;height:190px;margin-bottom:34px;background:radial-gradient(circle,#e9c9ec25,transparent 68%);filter:drop-shadow(0 0 28px #9b7bd844)}
+.orbit-ring{border-color:#c9c8ff55;animation:orbitSlow 24s linear infinite}
+.ring-two{border-color:#d8a9e755;animation:orbitSlow 32s linear infinite reverse}
+.orbit-moon{font-size:70px;color:#f5e8ff;text-shadow:0 0 10px #fff,0 0 34px #d9b8ff,0 0 90px #a78bfa;animation:moonFloat 4.5s ease-in-out infinite}
+.orbit-heart{display:none}
+.portrait-frame{border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;overflow:visible}
+.portrait-aura{inset:5% 10%;background:radial-gradient(ellipse,#a78bfa42,#e9bfe81a 36%,transparent 72%);filter:blur(55px)}
+.portrait-caption{letter-spacing:.18em;color:#b9a8d4}
+.ascii-canvas{filter:drop-shadow(0 0 8px #c4a7ff33)}
+.reasons-map{border:0;border-radius:0;background:radial-gradient(ellipse at center,#4d287d35 0%,#12142b18 48%,transparent 78%)}
+.star-point{border-radius:50%;background:transparent;border-color:#ffffff1c;backdrop-filter:none}
+.star-point:hover,.star-point.lit{border-color:#d9baff88;background:#a78bfa12;box-shadow:0 0 28px #a78bfa20}
+.letter-text{border-radius:2px;background:#f7edf6ee}
+@keyframes starDrift{from{background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 0}to{background-position:0 2200px,0 -1800px,0 1400px,0 -1200px,0 2500px,0 -2100px,0 1900px}}
+@keyframes nebulaMove{0%{transform:scale(1) translate(-2%,-1%)}100%{transform:scale(1.12) translate(3%,2%)}}
+@keyframes orbitSlow{from{transform:rotate(0deg) scaleY(.55)}to{transform:rotate(360deg) scaleY(.55)}}
+@media(max-width:540px){.opening-orbit{width:160px;height:160px}.orbit-moon{font-size:58px}.opening-scene h1{margin:10px 0 26px}.start-button{min-width:125px}.star-point{border-radius:50%}}
