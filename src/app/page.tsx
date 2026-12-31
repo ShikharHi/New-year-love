@@ -285,7 +285,10 @@ function AsciiPortrait({ onComplete }: { onComplete: () => void }) {
           } else {
             ctx.shadowColor = "#fffaff";
             ctx.shadowBlur = 5;
-            ctx.beginPath();\n            ctx.arc(x, y, 0.55 + p.seed * 1.05, 0, Math.PI * 2);\n            ctx.fill();\n            if (p.seed > 0.72) { ctx.globalAlpha *= 0.35; ctx.fillText(star, x + 2, y - 2); }
+            ctx.beginPath();
+            ctx.arc(x, y, 0.55 + p.seed * 1.05, 0, Math.PI * 2);
+            ctx.fill();
+            if (p.seed > 0.72) { ctx.globalAlpha *= 0.35; ctx.fillText(star, x + 2, y - 2); }
           }
         }
         ctx.shadowBlur = 0;
